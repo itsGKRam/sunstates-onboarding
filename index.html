@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunstates onboarding dashboard · Phenom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --peach-50:#F6E2D5;--peach-300:#FF8045;--honey-50:#FAEDD7;--honey-300:#FFBA45;--mint-50:#DAF3F2;--mint-300:#6AD5CA;
+  --lilac-50:#CFCEF2;--lilac-100:#CAC1F2;--lilac-300:#4543D9;--lilac-400:#1F2AAC;--lilac-500:#171B71;
+  --fg-1:#000;--fg-2:#2B2B2B;--fg-3:#636363;--bg-1:#fff;--bg-2:#FAFAFA;--bg-3:#F5F5F5;--border-1:#D6D9E0;--border-2:#E4E6EC;
+  --gradient-holi:linear-gradient(135deg,#FF8045 0%,#FFBA45 35%,#BCE5E3 68%,#CAC1F2 100%);
+  --font:"Roobert","Inter Tight",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--r:16px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg-2);color:var(--fg-2);font:400 16px/1.55 var(--font)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+h1,h2,h3{color:var(--fg-1);font-weight:600;margin:0;letter-spacing:-.02em}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05}h2{font-size:24px;margin-bottom:6px}h3{font-size:18px}
+p{margin:0 0 10px}.muted{color:var(--fg-3)}.sm{font-size:12px;color:var(--fg-3)}b{font-weight:600;color:var(--fg-1)}
+.over{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
+.hidden{display:none!important}
+button,input{font:inherit}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:14px;border-radius:999px;padding:8px 16px;cursor:pointer;border:1px solid var(--lilac-300);white-space:nowrap}
+.btn.primary{background:var(--lilac-300);color:#fff}.btn.primary:hover{background:var(--lilac-400)}
+.btn.ghost{background:var(--bg-1);color:var(--lilac-300)}.btn.ghost:hover{background:var(--lilac-50)}
+.btn:focus-visible,.tabs button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}
+
+/* header */
+header{position:relative;overflow:hidden;background:var(--bg-1);border-bottom:1px solid var(--border-2)}
+header .wrap{position:relative;z-index:1;padding-top:20px;padding-bottom:22px}
+header svg.path{position:absolute;right:-260px;top:-170px;width:720px;opacity:.85;z-index:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.top img{height:26px}
+.asof{font-size:14px;color:var(--fg-3);margin-top:8px}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.pick label{font-weight:500;color:var(--fg-1);font-size:14px}
+.pick select{font:inherit;font-size:15px;padding:9px 36px 9px 14px;border:1px solid var(--border-1);border-radius:12px;background:var(--bg-1);color:var(--fg-1);max-width:100%;min-width:280px}
+.pick select:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--lilac-300);font-weight:500;cursor:pointer;text-align:left}.linkbtn:hover{text-decoration:underline}
+.linkbtn:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}
+
+/* upload */
+.login{max-width:640px;margin:8vh auto;background:var(--bg-1);border:1px solid var(--border-1);border-radius:var(--r);padding:32px}
+.login img{height:28px;margin-bottom:24px}
+.drop{display:block;border:2px dashed var(--lilac-100);border-radius:var(--r);background:var(--bg-2);padding:36px 20px;text-align:center;margin:18px 0 12px;cursor:pointer;transition:background .16s}
+.drop.over{background:var(--lilac-50);border-color:var(--lilac-300)}
+.drop b{display:block;font-size:18px;margin-bottom:6px}
+.drop svg{width:36px;height:36px;stroke:var(--lilac-300);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
+.supported{font-size:14px;color:var(--fg-3);margin:10px 0 0;padding-left:18px}.supported li{margin:3px 0}
+.err{color:#8a3300;font-size:14px;min-height:20px}
+
+/* tabs */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 4px}
+.tabs button{font-weight:500;font-size:15px;border:1px solid var(--border-1);background:var(--bg-1);color:var(--fg-1);border-radius:999px;padding:9px 16px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--lilac-300);border-color:var(--lilac-300);color:#fff}
+main section{padding:24px 0 48px}
+.banner{border-radius:12px;padding:12px 16px;margin:12px 0;font-size:15px}
+.banner.warn{background:var(--honey-50);border:1px solid var(--honey-300)}.banner.bad{background:var(--peach-50);border:1px solid var(--peach-300)}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:6px 0 22px}
+.tile{background:var(--bg-1);border:1px solid var(--border-1);border-radius:var(--r);padding:18px}
+.tile .n{font-size:40px;font-weight:600;color:var(--fg-1);line-height:1;letter-spacing:-.03em}
+.tile .l{font-weight:500;color:var(--fg-1);margin-top:8px}.tile .s{font-size:13px;color:var(--fg-3)}
+.tile.t1{background:var(--peach-50);border-color:var(--peach-300)}.tile.t3{background:var(--honey-50);border-color:var(--honey-300)}.tile.t4{background:var(--mint-50);border-color:var(--mint-300)}
+.card{background:var(--bg-1);border:1px solid var(--border-1);border-radius:var(--r);padding:20px}
+.tile[data-goto]{cursor:pointer;transition:transform .12s,box-shadow .12s}.tile[data-goto]:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(23,27,113,.08)}
+.tile[data-goto]:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}.tile .go{font-size:13px;font-weight:500;color:var(--lilac-300);margin-top:10px}
+.also{margin-top:20px;padding-top:16px;border-top:1px solid var(--border-2)}.also h3{font-size:16px;margin-bottom:8px}
+.also button{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;color:var(--fg-2);cursor:pointer;text-align:left}
+.also button:hover{background:var(--lilac-50)}.also button b{font-variant-numeric:tabular-nums}.also button:focus-visible{outline:3px solid var(--lilac-100)}
+.asof details{display:inline}.asof summary{display:inline;cursor:pointer;color:var(--lilac-300);font-weight:500;list-style:none}.asof summary::-webkit-details-marker{display:none}
+.asof ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+th.sortable{cursor:pointer;user-select:none}th.sortable:hover{background:var(--lilac-50)}th .arr{color:var(--lilac-300);margin-left:4px;font-size:11px}
+.login{position:relative;overflow:hidden}.login::before{content:'';position:absolute;left:0;right:0;top:0;height:6px;background:var(--gradient-holi)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 4px;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;font-size:13px;color:var(--fg-3);background:var(--bg-2);border-radius:12px;padding:10px 12px}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;background:var(--lilac-300);color:#fff;font-size:12px;font-weight:600;margin-right:6px}
+@media (max-width:560px){.steps{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.follow li{margin:10px 0}.follow{padding-left:20px;margin:8px 0 0}
+.bar{display:grid;grid-template-columns:130px 1fr 44px;gap:10px;align-items:center;font-size:14px;margin:9px 0}
+.bar .bt{background:var(--bg-3);border-radius:999px;height:12px;overflow:hidden}.bar .bt i{display:block;height:100%;background:var(--lilac-300);border-radius:999px}
+.bar b{text-align:right}
+
+/* tools + tables */
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 14px}
+.tools input{padding:10px 14px;border:1px solid var(--border-1);border-radius:12px;min-width:280px;flex:1;max-width:440px;background:var(--bg-1)}
+.tools .grow{flex:1}
+.tbl{overflow:auto;background:var(--bg-1);border:1px solid var(--border-1);border-radius:var(--r);max-height:640px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{position:sticky;top:0;background:var(--bg-3);text-align:left;font-weight:500;color:var(--fg-1);padding:10px 12px;border-bottom:1px solid var(--border-1);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--border-2);vertical-align:top}
+tr:hover td{background:#FBFBFE}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--bg-3);color:var(--fg-2)}
+.p-hm{background:var(--lilac-50);color:var(--lilac-500)}.p-legal{background:var(--mint-50);color:#0b5c55}.p-cand{background:var(--honey-50);color:#7a4d00}.p-hr{background:var(--peach-50);color:#8a3300}
+.p-late{background:var(--peach-50);color:#8a3300}
+a.mail{color:var(--lilac-300);text-decoration:none;font-weight:500}a.mail:hover{text-decoration:underline}
+
+/* task accordion */
+details.task{background:var(--bg-1);border:1px solid var(--border-1);border-radius:var(--r);margin:10px 0}
+details.task summary{list-style:none;cursor:pointer;padding:16px 20px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+details.task summary::-webkit-details-marker{display:none}
+details.task summary .t{font-weight:600;color:var(--fg-1);font-size:17px}
+details.task summary .meta{font-size:14px;color:var(--fg-3);margin-top:2px}
+details.task summary .big{font-size:28px;font-weight:600;color:#8a3300;text-align:right;line-height:1}
+details.task summary .big span{display:block;font-size:12px;font-weight:500;color:var(--fg-3)}
+details.task .inner{padding:0 20px 20px}
+details.task .say{background:var(--lilac-50);border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:15px}
+.group{margin-top:26px}
+
+/* charts */
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.chart h3{margin-bottom:2px}.chart .take{font-size:15px;margin:6px 0 14px}
+.chart.wide,.chart.as-table{grid-column:1/-1}
+.pill.p-ok{background:#e3f4ec;color:#1b6b46}
+th.hint{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
+.rowmeans{font-size:14px;margin:4px 0 8px}
+details.colhelp{margin:0 0 12px;font-size:14px}details.colhelp summary{cursor:pointer;color:var(--lilac-300);font-weight:500}
+details.colhelp table{margin-top:8px;background:var(--bg-1);border:1px solid var(--border-1);border-radius:12px;border-collapse:separate;width:100%}
+details.colhelp th{text-align:left;white-space:nowrap;font-family:ui-monospace,Menlo,monospace;font-size:12px;vertical-align:top;padding:6px 12px;width:1%}
+details.colhelp td{padding:6px 12px}
+.ch-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.seg{display:inline-flex;border:1px solid var(--lilac-300);border-radius:999px;overflow:hidden;flex:none}
+.seg button{font:inherit;font-size:13px;font-weight:500;padding:6px 14px;border:0;background:var(--bg-1);color:var(--lilac-300);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--lilac-300);color:#fff}
+.tools select{padding:9px 12px;border:1px solid var(--border-1);border-radius:12px;background:var(--bg-1);font:inherit;font-size:14px;max-width:220px}
+.hb{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.hb .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .tr{display:flex;align-items:center;gap:8px;min-width:0}
+.hb .tr i{display:block;height:14px;border-radius:0 4px 4px 0;min-width:3px;flex:none}
+.hb .tr b{font-size:13px;font-variant-numeric:tabular-nums}
+.cols{display:flex;align-items:flex-end;gap:2px;height:200px;border-bottom:1px solid var(--border-2);padding-top:22px}
+.cols .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.cols .c i{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;min-height:2px}
+.cols .c b{font-size:12px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.cols-x{display:flex;gap:2px;font-size:11px;color:var(--fg-3);margin-top:6px}.cols-x span{flex:1;text-align:center;min-width:0;line-height:1.2}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--fg-2);margin:0 0 10px}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.chart details{margin-top:12px;font-size:13px}.chart details summary{cursor:pointer;color:var(--lilac-300);font-weight:500}
+.chart details table{margin-top:8px}
+[data-tip]{cursor:default}
+[data-go]{cursor:pointer;border-radius:6px}
+.hb[data-go]:hover,.hb[data-go]:focus-visible{background:var(--lilac-50)}
+.cols .c[data-go]:hover i,.cols .c[data-go]:focus-visible i{filter:brightness(1.25)}
+[data-go]:focus-visible{outline:3px solid var(--lilac-100);outline-offset:1px}
+.drill{margin-bottom:18px}.drill .back{margin-bottom:14px}
+#tip{position:fixed;pointer-events:none;background:var(--fg-1);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;z-index:10;max-width:280px;display:none}
+footer{padding:28px 0 48px;color:var(--fg-3);font-size:13px;border-top:1px solid var(--border-2)}
+@media (max-width:860px){.tiles{grid-template-columns:1fr 1fr}.grid2,.charts{grid-template-columns:1fr}}
+@media (max-width:560px){.wrap{padding:0 16px}.tiles{grid-template-columns:1fr}.tools input{min-width:0;width:100%;max-width:none}details.task summary{grid-template-columns:1fr}details.task summary .big{text-align:left}}
+</style>
+</head>
+<body>
+
+<div id="loginView" class="wrap">
+  <div class="login">
+    <img src="data:image/png;base64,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" alt="Phenom">
+    <h2>Sunstates onboarding dashboard</h2>
+    <p class="muted">See your late onboarding tasks and who to follow up with, from the report Phenom emails you.</p>
+    <ol class="steps"><li>Open the alert email from Phenom</li><li>Download the attached report</li><li>Drop it below</li></ol>
+    <label class="drop" id="drop" for="fileIn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <b>Drop your report file here</b>
+      <span class="muted">or click to choose it · CSV or Excel · you can add several</span>
+    </label>
+    <input id="fileIn" type="file" accept=".csv,.xlsx,.xls,text/csv" multiple class="hidden">
+    <div class="err" id="loginErr" role="alert"></div>
+    <p class="sm"><b>Your file stays on this computer.</b> It is read in your browser only. Nothing is uploaded or saved.</p>
+    <p class="sm" style="margin-top:14px">Reports this page reads:</p>
+    <ul class="supported">
+      <li>Overdue onboarding tasks (all teams, hiring managers, legal team, candidate forms, or one hiring manager)</li>
+      <li>Stuck outside tasks</li><li>Open and late tasks by hiring manager</li><li>Already in WinTeam, still open in Phenom</li>
+    </ul>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+  <header>
+    <svg class="path" viewBox="0 0 1200 600" fill="none" aria-hidden="true"><defs><linearGradient id="holi" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FF8045"/><stop offset="35%" stop-color="#FFBA45"/><stop offset="68%" stop-color="#BCE5E3"/><stop offset="100%" stop-color="#CAC1F2"/></linearGradient></defs><path d="M-40 520 C 220 360, 420 520, 620 300 S 1020 220, 1260 60" stroke="url(#holi)" stroke-width="6" stroke-linecap="round" opacity=".35"/><path d="M-40 480 C 260 300, 500 480, 720 240 S 1060 140, 1260 -20" stroke="url(#holi)" stroke-width="80" stroke-linecap="round" opacity=".85"/></svg>
+    <div class="wrap">
+      <div class="top"><img src="data:image/png;base64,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" alt="Phenom"><div><label class="btn ghost" for="fileIn2">Add a file</label><input id="fileIn2" type="file" accept=".csv,.xlsx,.xls,text/csv" multiple class="hidden"> <button class="btn ghost" id="logoutBtn" type="button">Start over</button></div></div>
+      <div class="over">Sunstates Security · Onboarding</div>
+      <h1 id="greet">Who to follow up with today</h1>
+      <div class="asof" id="asof"></div>
+      <div class="pick hidden" id="pick"><label for="mgrSel">Hiring manager</label><select id="mgrSel"></select></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="today" aria-selected="true">Today</button>
+        <button role="tab" data-tab="charts" aria-selected="false">Charts</button>
+        <button role="tab" data-tab="tasks" aria-selected="false">By task</button>
+        <button role="tab" data-tab="managers" aria-selected="false">By hiring manager</button>
+        <button role="tab" data-tab="stuck" aria-selected="false">Stuck outside tasks</button>
+        <button role="tab" data-tab="hired" aria-selected="false">Already hired</button>
+        <button role="tab" data-tab="files" aria-selected="false">Report files</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="banners"></div>
+    <section id="tab-today"></section>
+    <section id="tab-charts" class="hidden"></section>
+    <section id="tab-tasks" class="hidden"></section>
+    <section id="tab-managers" class="hidden"></section>
+    <section id="tab-stuck" class="hidden"></section>
+    <section id="tab-hired" class="hidden"></section>
+    <section id="tab-files" class="hidden"></section>
+  </main>
+  <footer><div class="wrap">Prepared by Phenom for Sunstates Security. The data comes from the report file you opened, read on this computer only: nothing is uploaded or saved. The file contains personal information: keep it private.</div></footer>
+</div>
+
+<div id="tip" role="tooltip"></div>
+<script>
+// Pure helpers shared by Apps Script (global functions) and Node tests (module.exports at the bottom).
+
+var STALE_HOURS = 36;
+
+/** RFC 4180 CSV -> array of rows (array of strings). Handles quotes, "" escapes, CRLF and newlines inside quotes. */
+function csvRows_(text) {
+  var rows = [], row = [], field = '', i = 0, q = false, c;
+  text = String(text || '').replace(/^\ufeff/, '');
+  for (; i < text.length; i++) {
+    c = text[i];
+    if (q) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else { q = false; }
+      } else { field += c; }
+    } else if (c === '"') { q = true; }
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else { field += c; }
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+/** Report Builder CSV (optional "New Report / Report generated on" preamble) -> {generatedOn, rows: [{COLUMN: value}]} */
+function parseReportCsv(text) {
+  var all = csvRows_(text), generatedOn = null, h = -1, i, m;
+  for (i = 0; i < all.length; i++) {
+    var cells = all[i].filter(function (x) { return x.trim() !== ''; });
+    m = all[i].join(' ').match(/Report generated on (\d{4}-\d{2}-\d{2})/);
+    if (m) generatedOn = m[1];
+    // header = first row of 2+ cells that all look like Report Builder column names
+    if (cells.length >= 2 && cells.every(function (x) { return /^[A-Z][A-Z0-9_]*$/.test(x.trim()); })) { h = i; break; }
+  }
+  if (h < 0) return { generatedOn: generatedOn, rows: [] };
+  var head = all[h].map(function (x) { return x.trim(); });
+  var rows = [];
+  for (i = h + 1; i < all.length; i++) {
+    if (!all[i].some(function (x) { return x.trim() !== ''; })) continue;
+    var o = {};
+    head.forEach(function (k, j) { if (k) o[k] = all[i][j] === undefined ? '' : all[i][j]; });
+    rows.push(o);
+  }
+  return { generatedOn: generatedOn, rows: rows };
+}
+
+/** First link in an email body that looks like a report download (.csv or an S3 download), else null. */
+function findCsvLink(body) {
+  var urls = String(body || '').match(/https?:\/\/[^\s"'<>]+/g) || [];
+  for (var i = 0; i < urls.length; i++) {
+    var u = urls[i].replace(/&amp;/g, '&');
+    if (/\.csv(\?|$)/i.test(u) || /s3[.-][^/]*amazonaws\.com\/.*download/i.test(u)) return u;
+  }
+  return null;
+}
+
+function num_(x) { var n = parseFloat(x); return isNaN(n) ? 0 : n; }
+
+function groupBy_(rows, key) {
+  var out = {};
+  rows.forEach(function (r) { (out[r[key]] = out[r[key]] || []).push(r); });
+  return out;
+}
+
+/**
+ * reports: {alert1, alert5, weekly, cleanup} each {rows|null, receivedAt?, generatedOn?, error?}
+ * nowMs: current time in ms (for the stale check).
+ */
+function buildView(reports, nowMs) {
+  var keys = ['alert1', 'alert5', 'weekly', 'cleanup'];
+  var v = { asOf: {}, stale: [], errors: {}, receivedAt: {} };
+  keys.forEach(function (k) {
+    var r = reports[k] || { error: 'Not loaded' };
+    if (r.error) v.errors[k] = r.error;
+    v.asOf[k] = r.generatedOn || (r.receivedAt ? String(r.receivedAt).slice(0, 10) : null);
+    v.receivedAt[k] = r.receivedAt || null;
+    if (r.receivedAt && nowMs - Date.parse(r.receivedAt) > STALE_HOURS * 3600 * 1000) v.stale.push(k);
+  });
+  var rows = function (k) { return (reports[k] && reports[k].rows) || []; };
+  var has = function (k) { return !!(reports[k] && reports[k].rows); };
+
+  var a1 = rows('alert1');
+  var byAction = groupBy_(a1, 'ACTION');
+  v.byTask = Object.keys(byAction).map(function (task) {
+    var rs = byAction[task].slice().sort(function (a, b) { return num_(b.DAYS_OVER) - num_(a.DAYS_OVER); });
+    var people = {};
+    rs.forEach(function (r) { people[r.CANDIDATE_ID] = 1; });
+    return {
+      task: task, whoActs: rs[0].WHO_ACTS, normalDays: rs[0].NORMAL_DAYS, limitDays: rs[0].LIMIT_DAYS,
+      late: rs.length, people: Object.keys(people).length, oldestDaysOver: num_(rs[0].DAYS_OVER), rows: rs
+    };
+  }).sort(function (a, b) { return b.late - a.late || b.oldestDaysOver - a.oldestDaysOver; });
+
+  v.byTeam = {};
+  a1.forEach(function (r) { v.byTeam[r.WHO_ACTS] = (v.byTeam[r.WHO_ACTS] || 0) + 1; });
+
+  var latePeople = {};
+  a1.forEach(function (r) { latePeople[r.CANDIDATE_ID] = 1; });
+  v.tiles = {
+    lateTasks: has('alert1') ? a1.length : null,
+    latePeople: has('alert1') ? Object.keys(latePeople).length : null,
+    stuck: has('alert5') ? rows('alert5').length : null,
+    alreadyHired: has('cleanup') ? rows('cleanup').length : null
+  };
+
+  var stuck = groupBy_(rows('alert5'), 'PROBLEM');
+  v.stuck = {};
+  Object.keys(stuck).sort().forEach(function (p) { v.stuck[p] = stuck[p]; });
+  v.managers = rows('weekly').slice().sort(function (a, b) { return num_(b.LATE_TASKS) - num_(a.LATE_TASKS); });
+  v.cleanup = rows('cleanup');
+  return v;
+}
+
+/** Which alert a file is, from its columns. 'unknown' = not one of the alert reports (e.g. L1/L2/L3). */
+function detectReport(rows) {
+  if (!rows || !rows.length) return 'empty';
+  var has = function (k) { return Object.prototype.hasOwnProperty.call(rows[0], k); };
+  if (has('ACTION') && has('DAYS_OVER') && has('WHO_ACTS')) return 'tasks';
+  if (has('PROBLEM') && has('DAYS_STUCK')) return 'stuck';
+  if (has('LATE_TASKS') && has('HELD_BY')) return 'managers';
+  if (has('GROUP_NAME') && has('EMPLOYEE_ID')) return 'cleanup';
+  return 'unknown';
+}
+
+/** Who the task file is for: one hiring manager, several managers, legal, candidate forms, or everyone (central). */
+function audienceOf(taskRows) {
+  var teams = {}, holders = {};
+  taskRows.forEach(function (r) { teams[r.WHO_ACTS] = 1; if (r.WHO_ACTS === 'Hiring manager') holders[r.HELD_BY] = 1; });
+  var t = Object.keys(teams), h = Object.keys(holders);
+  if (t.length === 1 && t[0] === 'Hiring manager') return h.length === 1 ? { kind: 'manager', name: h[0] } : { kind: 'managers', name: null };
+  if (t.length === 1 && t[0] === 'Legal team') return { kind: 'legal', name: null };
+  if (t.length === 1 && t[0] === 'Candidate') return { kind: 'candidate', name: null };
+  return { kind: 'central', name: null };
+}
+
+/** Per-manager summary from late-task rows (used when no weekly summary file is uploaded). */
+function managersFromTasks(taskRows) {
+  var g = groupBy_(taskRows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; }), 'HELD_BY');
+  return Object.keys(g).map(function (name) {
+    var rs = g[name], people = {}, tasks = {}, branches = {}, email = '';
+    rs.forEach(function (r) { people[r.CANDIDATE_ID] = 1; tasks[r.ACTION] = (tasks[r.ACTION] || 0) + 1; if (r.BRANCH) branches[r.BRANCH] = 1; email = email || r.HELD_BY_EMAIL || ''; });
+    var top = Object.keys(tasks).sort(function (a, b) { return tasks[b] - tasks[a] || (a < b ? -1 : 1); })[0];
+    return {
+      HELD_BY: name, HELD_BY_EMAIL: email, PEOPLE_WAITING: Object.keys(people).length, LATE_TASKS: rs.length,
+      OLDEST_DAYS_OPEN: Math.max.apply(null, rs.map(function (r) { return num_(r.DAYS_OPEN); })), MOST_LATE_TASK: top,
+      BRANCHES: Object.keys(branches).sort().join(', ')
+    };
+  }).sort(function (a, b) { return b.LATE_TASKS - a.LATE_TASKS || (a.HELD_BY < b.HELD_BY ? -1 : 1); });
+}
+
+/** Monday (YYYY-MM-DD) of the week a YYYY-MM-DD date falls in, else null. */
+function weekOf_(d) {
+  var t = Date.parse(String(d || '').slice(0, 10) + 'T00:00:00Z');
+  if (isNaN(t)) return null;
+  var day = (new Date(t).getUTCDay() + 6) % 7;  // Monday = 0
+  return new Date(t - day * 86400000).toISOString().slice(0, 10);
+}
+
+/** Count rows per key, most first; top n, the rest folded into "Everything else". */
+function countBy_(rows, keyFn, n) {
+  var c = {};
+  rows.forEach(function (r) { var k = keyFn(r); if (k) c[k] = (c[k] || 0) + 1; });
+  var all = Object.keys(c).map(function (k) { return { label: k, count: c[k] }; })
+    .sort(function (a, b) { return b.count - a.count || (a.label < b.label ? -1 : 1); });
+  if (n && all.length > n) {
+    var rest = all.slice(n).reduce(function (s, x) { return s + x.count; }, 0);
+    all = all.slice(0, n).concat([{ label: 'Everything else (' + (all.length - n) + ')', count: rest, other: true }]);
+  }
+  return all;
+}
+
+var AGE_BUCKETS = [[1, 3, '1–3 days'], [4, 7, '4–7 days'], [8, 14, '1–2 weeks'], [15, 30, '2–4 weeks'], [31, 60, '1–2 months'], [61, Infinity, 'Over 2 months']];
+
+/** Late-task rows -> data for the Charts tab. */
+function chartsFrom(taskRows) {
+  var rows = taskRows || [];
+  var aging = AGE_BUCKETS.map(function (b) {
+    return { label: b[2], count: rows.filter(function (r) { var d = num_(r.DAYS_OVER); return d >= b[0] && d <= b[1]; }).length };
+  });
+  var team = {};
+  rows.forEach(function (r) { team[r.ACTION] = r.WHO_ACTS; });
+  var byTask = countBy_(rows, function (r) { return r.ACTION; }, 10).map(function (x) { x.team = team[x.label] || ''; return x; });
+  // one count per new hire per week their offer was accepted
+  var seen = {}, people = rows.filter(function (r) { if (seen[r.CANDIDATE_ID]) return false; seen[r.CANDIDATE_ID] = 1; return true; });
+  var weeks = countBy_(people, function (r) { return weekOf_(r.OFFER_ACCEPTED); })
+    .sort(function (a, b) { return a.label < b.label ? -1 : 1; });
+  return {
+    aging: aging,
+    byTask: byTask,
+    branches: countBy_(rows, function (r) { return r.BRANCH || '(no branch)'; }, 10),
+    managers: countBy_(rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; }), function (r) { return r.HELD_BY; }, 10),
+    offerWeeks: weeks
+  };
+}
+
+/** Does a comma-separated HIRING_MANAGERS list name this person? */
+function namesHolder_(list, holder) {
+  return String(list || '').split(',').some(function (x) { return x.trim() === holder; });
+}
+
+/**
+ * Uploaded files [{name, text}] -> dashboard view. Files of the same report type are combined.
+ * holder (optional): one hiring manager's name. Late tasks and the weekly row are cut to tasks they hold;
+ * stuck and already-hired lists to new hires whose job lists them as a hiring manager.
+ */
+function viewFromFiles(files, nowMs, holder) {
+  var KEY = { tasks: 'alert1', stuck: 'alert5', managers: 'weekly', cleanup: 'cleanup' };
+  var reports = {}, unknown = [];
+  files.forEach(function (f) {
+    var p = parseReportCsv(f.text), type = detectReport(p.rows), k = KEY[type];
+    if (!k) { unknown.push(f.name); return; }
+    var r = reports[k] = reports[k] || { rows: [], generatedOn: null, files: [] };
+    r.rows = r.rows.concat(p.rows);
+    r.files.push(f.name);
+    if (p.generatedOn && (!r.generatedOn || p.generatedOn < r.generatedOn)) r.generatedOn = p.generatedOn;
+  });
+  if (holder) {
+    var keep = {
+      alert1: function (r) { return r.WHO_ACTS === 'Hiring manager' && r.HELD_BY === holder; },
+      weekly: function (r) { return r.HELD_BY === holder; },
+      alert5: function (r) { return namesHolder_(r.HIRING_MANAGERS, holder); },
+      cleanup: function (r) { return namesHolder_(r.HIRING_MANAGERS, holder); }
+    };
+    Object.keys(reports).forEach(function (k) { reports[k].rows = reports[k].rows.filter(keep[k]); });
+  }
+  Object.keys(reports).forEach(function (k) { if (reports[k].generatedOn) reports[k].receivedAt = reports[k].generatedOn + 'T12:00:00Z'; });
+  var v = buildView(reports, nowMs);
+  ['alert1', 'alert5', 'weekly', 'cleanup'].forEach(function (k) { if (!reports[k]) { delete v.errors[k]; v.asOf[k] = null; } });
+  v.loaded = ['alert1', 'alert5', 'weekly', 'cleanup'].filter(function (k) { return !!reports[k]; });
+  v.files = {};
+  v.loaded.forEach(function (k) { v.files[k] = reports[k].files; });
+  v.unknownFiles = unknown;
+  v.audience = holder ? { kind: 'manager', name: holder, viewing: true } : reports.alert1 ? audienceOf(reports.alert1.rows) : { kind: 'central', name: null };
+  if (!reports.weekly && reports.alert1) v.managers = managersFromTasks(reports.alert1.rows);
+  v.charts = chartsFrom(reports.alert1 ? reports.alert1.rows : []);
+  return v;
+}
+
+if (typeof module !== 'undefined') module.exports = { parseReportCsv: parseReportCsv, findCsvLink: findCsvLink, buildView: buildView, detectReport: detectReport, audienceOf: audienceOf, managersFromTasks: managersFromTasks, viewFromFiles: viewFromFiles, chartsFrom: chartsFrom };
+</script>
+
+<script>
+var V = null, FILES = [], BASE = null, MGR = '';  // BASE = view of everyone; V = what is shown (maybe one manager)
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+var n = function (x) { var v = parseFloat(x); return isNaN(v) ? 0 : v; };
+var TEAM_PILL = { 'Hiring manager': 'p-hm', 'Legal team': 'p-legal', 'Candidate': 'p-cand', 'HR / payroll': 'p-hr' };
+var pill = function (t) { return '<span class="pill ' + (TEAM_PILL[t] || '') + '">' + esc(t) + '</span>'; };
+function sayFor(w) { return (V && V.audience && V.audience.kind === 'manager' && !V.audience.viewing && w === 'Hiring manager') ? 'Open each new hire in Phenom and finish this step.' : (WHO_SAY[w] || ''); }
+var WHO_SAY = { 'Hiring manager': 'Follow up with the hiring manager listed.', 'Legal team': 'Follow up with the legal team.', 'Candidate': 'Remind the new hire: use the candidate email.', 'HR / payroll': 'HR / payroll: retry the WinTeam transfer or add the hire in WinTeam.' };
+
+/* ---------- reading files (in the browser only; nothing leaves this computer) ---------- */
+function readFile(f) {
+  if (/\.xlsx?$/i.test(f.name)) {
+    if (!window.XLSX) return Promise.reject(new Error('Excel files need an internet connection to open. Save the report as CSV and try again.'));
+    return f.arrayBuffer().then(function (buf) {
+      var wb = XLSX.read(buf, { type: 'array' });
+      return { name: f.name, text: XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]) };
+    });
+  }
+  return f.text().then(function (t) { return { name: f.name, text: t }; });
+}
+
+function addFiles(list) {
+  var files = Array.prototype.slice.call(list || []);
+  if (!files.length) return;
+  var err = document.getElementById('loginErr'); err.textContent = '';
+  Promise.all(files.map(readFile)).then(function (read) {
+    var all = FILES.filter(function (f) { return !read.some(function (r) { return r.name === f.name; }); }).concat(read);
+    var v = viewFromFiles(all, Date.now());
+    if (!v.loaded.length) {
+      err.textContent = (read.length === 1 ? 'This file is' : 'These files are') + ' not one of the onboarding alert reports. Open the Phenom alert email and download its attached report.';
+      return;
+    }
+    FILES = all; V = BASE = v; MGR = ''; show(true); renderAll();
+  }).catch(function (e) { err.textContent = 'Could not open the file: ' + e.message; });
+}
+
+['fileIn', 'fileIn2'].forEach(function (id) {
+  var el = document.getElementById(id);
+  el.onchange = function () { addFiles(el.files); el.value = ''; };
+});
+var drop = document.getElementById('drop');
+['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }); });
+document.addEventListener('drop', function (e) { addFiles(e.dataTransfer && e.dataTransfer.files); });
+document.getElementById('logoutBtn').onclick = function () { FILES = []; V = BASE = null; MGR = ''; show(false); };
+
+function show(app) {
+  document.getElementById('loginView').classList.toggle('hidden', app);
+  document.getElementById('appView').classList.toggle('hidden', !app);
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('.tabs button').forEach(function (x) { x.setAttribute('aria-selected', 'false'); });
+    b.setAttribute('aria-selected', 'true');
+    document.querySelectorAll('main section').forEach(function (s) { s.classList.add('hidden'); });
+    document.getElementById('tab-' + b.dataset.tab).classList.remove('hidden');
+  };
+});
+function goTab(t) { document.querySelector('.tabs button[data-tab="' + t + '"]').click(); }
+
+/* ---------- CSV download ---------- */
+function download(rows, cols, name) {
+  var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var csv = '﻿' + [cols.map(function (c) { return q(c[1]); }).join(',')].concat(rows.map(function (r) { return cols.map(function (c) { return q(r[c[0]]); }).join(','); })).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name + '_' + (V.asOf.alert1 || 'today') + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function mail(email, subject) {
+  return email ? '<a class="mail" href="mailto:' + esc(email) + '?subject=' + encodeURIComponent(subject) + '">' + esc(email) + '</a>' : '<span class="sm">no email</span>';
+}
+
+/* ---------- generic searchable table ---------- */
+function table(host, rows, cols, fileName, cellFn, filters) {
+  var id = 't' + Math.random().toString(36).slice(2, 8);
+  filters = filters || [];
+  var sel = filters.map(function (f, i) {  // one dropdown per filter column: distinct values with counts
+    var cnt = {}; rows.forEach(function (r) { var v = String(r[f[0]] == null || r[f[0]] === '' ? '(blank)' : r[f[0]]); cnt[v] = (cnt[v] || 0) + 1; });
+    return '<select id="' + id + 'f' + i + '" aria-label="Filter by ' + esc(f[1]) + '"><option value="">All ' + esc(f[1].toLowerCase()) + '</option>' +
+      Object.keys(cnt).sort().map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + ' (' + cnt[v] + ')</option>'; }).join('') + '</select>';
+  }).join('');
+  host.insertAdjacentHTML('beforeend',
+    '<div class="tools"><input type="search" id="' + id + 'q" placeholder="Search name, email, branch, manager…" aria-label="Search this list">' + sel +
+    '<span class="muted" id="' + id + 'c"></span><span class="grow"></span><button class="btn primary" type="button" id="' + id + 'd">Download this list</button></div>' +
+    '<div class="tbl"><table><thead><tr>' + cols.map(function (c, i) { return '<th class="sortable' + (c[2] ? ' hint' : '') + '" data-col="' + i + '" aria-sort="none"' + (c[2] ? ' title="' + esc(c[2]) + '"' : ' title="Click to sort"') + '>' + esc(c[1]) + '<span class="arr"></span></th>'; }).join('') + '</tr></thead><tbody id="' + id + 'b"></tbody></table></div>');
+  var view = rows;
+  function draw() {
+    var q = document.getElementById(id + 'q').value.trim().toLowerCase();
+    var picks = filters.map(function (f, i) { return document.getElementById(id + 'f' + i).value; });
+    var on = q || picks.some(Boolean);
+    view = rows.filter(function (r) {
+      return filters.every(function (f, i) { var v = r[f[0]] == null || r[f[0]] === '' ? '(blank)' : String(r[f[0]]); return !picks[i] || v === picks[i]; }) &&
+        (!q || Object.keys(r).some(function (k) { return String(r[k]).toLowerCase().indexOf(q) >= 0; }));
+    });
+    document.getElementById(id + 'b').innerHTML = view.map(function (r) { return '<tr>' + cols.map(function (c) { return '<td>' + (cellFn && cellFn(c[0], r) || esc(r[c[0]])) + '</td>'; }).join('') + '</tr>'; }).join('') ||
+      '<tr><td colspan="' + cols.length + '" class="muted">Nobody here.</td></tr>';
+    document.getElementById(id + 'c').textContent = on ? view.length + ' of ' + rows.length + ' shown' : rows.length + ' rows';
+  }
+  var sortBy = -1, dir = 1;  // click a column name to sort; again to reverse
+  var cmp = function (a, b) { var x = a[cols[sortBy][0]], y = b[cols[sortBy][0]], nx = parseFloat(x), ny = parseFloat(y);
+    if (!isNaN(nx) && !isNaN(ny) && String(nx) === String(x).trim() && String(ny) === String(y).trim()) return (nx - ny) * dir;
+    return String(x == null ? '' : x).localeCompare(String(y == null ? '' : y)) * dir; };
+  host.querySelectorAll('#' + id + 'b')[0].closest('table').querySelectorAll('th.sortable').forEach(function (th) {
+    th.onclick = function () {
+      var i = +th.getAttribute('data-col'); dir = sortBy === i ? -dir : 1; sortBy = i;
+      th.parentNode.querySelectorAll('th').forEach(function (x) { x.setAttribute('aria-sort', 'none'); x.querySelector('.arr').textContent = ''; });
+      th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending'); th.querySelector('.arr').textContent = dir > 0 ? '▲' : '▼';
+      rows = rows.slice().sort(cmp); draw();
+    };
+  });
+  document.getElementById(id + 'q').oninput = draw;
+  filters.forEach(function (f, i) { document.getElementById(id + 'f' + i).onchange = draw; });
+  document.getElementById(id + 'd').onclick = function () { download(view, cols, fileName); };
+  draw();
+}
+
+/* ---------- render ---------- */
+var GREET = {
+  manager: function (a) { return a.viewing ? esc(a.name) + ': late onboarding tasks' : 'Hi ' + esc(String(a.name).split(' ')[0]) + ', here’s who is waiting on you'; },
+  managers: function () { return 'Hiring managers: late onboarding tasks'; },
+  legal: function () { return 'Legal team: late approvals and reviews'; },
+  candidate: function () { return 'New hires to remind'; },
+  central: function () { return 'Who to follow up with today'; }
+};
+
+function renderAll(keepTab) {
+  var labels = { alert1: 'Late tasks', alert5: 'Stuck outside tasks', weekly: 'By hiring manager', cleanup: 'Already hired' };
+  var a = V.audience || { kind: 'central' };
+  document.getElementById('greet').innerHTML = (GREET[a.kind] || GREET.central)(a);
+  var dates = V.loaded.map(function (k) { return V.asOf[k]; }).filter(Boolean).sort();
+  var names = [].concat.apply([], V.loaded.map(function (k) { return V.files[k]; }));
+  document.getElementById('asof').innerHTML = (dates.length ? 'Report from <b>' + esc(longDate(dates[0])) + '</b> · ' : '') +
+    '<details><summary>' + plural(names.length, 'report') + ' loaded</summary><ul>' + names.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
+  var b = '';
+  if ((V.unknownFiles || []).length) b += '<div class="banner bad"><b>Not read:</b> ' + V.unknownFiles.map(esc).join(', ') + '. These are not onboarding alert reports.</div>';
+  if ((V.stale || []).length) b += '<div class="banner warn"><b>Older report:</b> ' + V.stale.map(function (k) { return esc(labels[k]) + ' is from ' + esc(V.asOf[k]); }).join(', ') + '. Download today’s email for the latest.</div>';
+  if (MGR) b += '<div class="banner warn"><b>Showing only ' + esc(MGR) + '.</b> Late tasks are the ones they hold. Stuck and already-hired lists show new hires whose job lists them as a hiring manager. <button class="linkbtn" type="button" data-mgr="">Show everyone</button></div>';
+  document.getElementById('banners').innerHTML = b;
+  // hiring manager dropdown: only for files that cover more than one manager
+  var ms = (BASE && BASE.audience.kind !== 'manager' && BASE.managers) || [];
+  document.getElementById('pick').classList.toggle('hidden', ms.length < 2);
+  document.getElementById('mgrSel').innerHTML = '<option value="">Everyone (' + plural(ms.length, 'hiring manager') + ')</option>' +
+    ms.map(function (m) { return '<option value="' + esc(m.HELD_BY) + '"' + (m.HELD_BY === MGR ? ' selected' : '') + '>' + esc(m.HELD_BY) + ' · ' + plural(n(m.LATE_TASKS), 'late task') + ' · ' + plural(n(m.PEOPLE_WAITING), 'new hire') + '</option>'; }).join('');
+  // tabs: only what the uploaded files can show
+  var show = { today: true, charts: V.loaded.indexOf('alert1') >= 0 || V.loaded.indexOf('alert5') >= 0 || V.loaded.indexOf('cleanup') >= 0, tasks: V.loaded.indexOf('alert1') >= 0, managers: (V.managers || []).length > 1 && a.kind !== 'manager',
+               stuck: V.loaded.indexOf('alert5') >= 0, hired: V.loaded.indexOf('cleanup') >= 0, files: true };
+  document.querySelectorAll('.tabs button').forEach(function (btn) { btn.classList.toggle('hidden', !show[btn.dataset.tab]); });
+  document.querySelector('.tabs button[data-tab="tasks"]').textContent = a.kind === 'manager' ? (a.viewing ? firstName(a.name) + '’s late tasks' : 'Your late tasks') : 'By task';
+  renderToday(); renderCharts(); renderTasks(); renderManagers(); renderStuck(); renderHired(); renderFiles();
+  goTab(keepTab && show[keepTab] ? keepTab : 'today');
+}
+
+function longDate(d) { var t = new Date(d + 'T00:00:00Z'); return isNaN(t) ? d : t.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+function tile(cls, val, label, sub, tab) {
+  var go = tab && document.querySelector('.tabs button[data-tab="' + tab + '"]:not(.hidden)');
+  return '<div class="tile ' + cls + '"' + (go ? ' data-goto="' + tab + '" role="button" tabindex="0"' : '') + '><div class="n">' + (val == null ? '–' : Number(val).toLocaleString()) + '</div><div class="l">' + label + '</div><div class="s">' + sub + '</div>' +
+    (go ? '<div class="go">See the list →</div>' : '') + '</div>';
+}
+['click', 'keydown'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) {
+    var t = e.target.closest && e.target.closest('[data-goto]');
+    if (!t || (ev === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); goTab(t.getAttribute('data-goto')); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+function renderToday() {
+  var t = V.tiles, host = document.getElementById('tab-today');
+  var teams = Object.keys(V.byTeam || {}).sort(function (a, b) { return V.byTeam[b] - V.byTeam[a]; });
+  var top = Math.max.apply(null, teams.map(function (k) { return V.byTeam[k]; }).concat([1]));
+  var mine = V.audience && V.audience.kind === 'manager', you = mine && !V.audience.viewing;
+  var tiles = [
+    t.lateTasks != null && tile('t1', t.lateTasks, you ? 'Your late tasks' : 'Late onboarding tasks', 'Open longer than their normal time + 1 day', 'tasks'),
+    t.latePeople != null && tile('', t.latePeople, you ? 'New hires waiting on you' : 'New hires with a late task', 'Each person counted once', 'tasks'),
+    t.stuck != null && tile('t3', t.stuck, 'Stuck outside tasks', 'Not started, never sent, or transfer failed', 'stuck'),
+    t.alreadyHired != null && tile('t4', t.alreadyHired, 'Already hired in WinTeam', 'Still open in Phenom: clean-up', 'hired')
+  ].filter(Boolean).join('');
+  if (!(V.byTask || []).length) {  // no task file: tiles + pointers only
+    host.innerHTML = '<div class="tiles">' + tiles + '</div><div class="card muted">Open the other tabs to see the lists. Add the "Overdue onboarding tasks" report to see who to follow up with.</div>';
+    return;
+  }
+  host.innerHTML =
+    '<div class="tiles">' + tiles +
+    '</div><div class="grid2"><div class="card"><h3>' + (you ? 'Do these first' : 'Follow up first') + '</h3><p class="muted">' + (you ? 'Your tasks with the most late new hires.' : 'The tasks with the most late new hires today.') + '</p><ol class="follow">' +
+    (V.byTask || []).slice(0, 6).map(function (x) {
+      return '<li><b>' + esc(x.task) + '</b> ' + pill(x.whoActs) + '<br><span class="muted">Normally ' + esc(x.normalDays) + ' days. <b>' + x.late + '</b> are past ' + esc(x.limitDays) + ' days (' + x.people + ' new hires), the oldest by ' + x.oldestDaysOver + ' days. ' + esc(sayFor(x.whoActs)) + '</span></li>';
+    }).join('') + '</ol><p style="margin-top:12px"><button class="btn ghost" type="button" onclick="goTab(\'tasks\')">See every task and who to call</button></p></div>' +
+    '<div class="card"><h3>Who has the late tasks</h3><p class="muted">Late tasks by the team that has to act.</p>' +
+    teams.map(function (k) { return '<div class="bar"><span>' + esc(k) + '</span><span class="bt"><i style="width:' + (V.byTeam[k] / top * 100).toFixed(1) + '%"></i></span><b>' + V.byTeam[k] + '</b></div>'; }).join('') +
+    '<p class="sm" style="margin-top:14px">A task is late when it has been open longer than the time it normally takes (average of the last 120 days) plus 1 day.</p>' + alsoNeeds() + '</div></div>';
+}
+function alsoNeeds() {  // stuck + already hired, so nothing outside tasks is missed
+  var st = Object.keys(V.stuck || {}), out = '';
+  st.forEach(function (p, i) { out += '<button type="button" onclick="goGroup(' + i + ')"><span>' + esc(p.replace(/^\d\s/, '')) + '</span><b>' + fmt(V.stuck[p].length) + '</b></button>'; });
+  if ((V.cleanup || []).length) out += '<button type="button" onclick="goTab(\'hired\')"><span>Already hired in WinTeam, still open in Phenom</span><b>' + fmt(V.cleanup.length) + '</b></button>';
+  return out ? '<div class="also"><h3>Also needs attention</h3><p class="muted" style="font-size:14px">New hires no task list shows.</p>' + out + '</div>' : '';
+}
+
+var TASK_COLS = [['CANDIDATE', 'New hire'], ['HELD_BY', 'Waiting on'], ['HELD_BY_EMAIL', 'Waiting on: email'], ['DAYS_OVER', 'Days late'], ['DAYS_OPEN', 'Days open'], ['OFFER_ACCEPTED', 'Offer accepted'],
+  ['BRANCH', 'Branch'], ['HIRING_MANAGERS', 'Hiring managers'], ['OPEN_SINCE', 'Open since'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']];
+function firstName(n) { return String(n || '').split(' ')[0]; }
+
+function renderTasks() {
+  var host = document.getElementById('tab-tasks');
+  var mine = V.audience && V.audience.kind === 'manager';
+  var cols = mine ? TASK_COLS.filter(function (c) { return c[0] !== 'HELD_BY' && c[0] !== 'HELD_BY_EMAIL'; }) : TASK_COLS;
+  host.innerHTML = '<h2>' + (mine ? (V.audience.viewing ? esc(firstName(V.audience.name)) + '’s late tasks, step by step' : 'Your late tasks, step by step') : 'Every late task, and who to follow up with') + '</h2><p class="muted">Open a task to see the people. Most late first. "Days late" = days past the limit.</p><div id="taskList"></div>';
+  var list = document.getElementById('taskList');
+  (V.byTask || []).forEach(function (x, i) {
+    var d = document.createElement('details'); d.className = 'task'; d.dataset.task = x.task;
+    d.innerHTML = '<summary><div><div class="t">' + esc(x.task) + ' ' + pill(x.whoActs) + '</div><div class="meta">Normally ' + esc(x.normalDays) + ' days · late after ' + esc(x.limitDays) + ' days · ' + x.people + ' new hires · oldest ' + x.oldestDaysOver + ' days late</div></div>' +
+      '<div class="big">' + x.late + '<span>late</span></div></summary><div class="inner"><div class="say"><b>' + esc(x.task) + '</b> normally takes ' + esc(x.normalDays) + ' days. These ' + x.late + ' have been open more than ' + esc(x.limitDays) + ' days. ' + esc(sayFor(x.whoActs)) + '</div></div>';
+    list.appendChild(d);
+    var drawn = false;
+    d.addEventListener('toggle', function () {
+      if (!d.open || drawn) return; drawn = true;
+      table(d.querySelector('.inner'), x.rows, cols, 'late_' + x.task.replace(/\W+/g, '_'), function (k, r) {
+        if (k === 'HELD_BY_EMAIL') return mail(r.HELD_BY_EMAIL, 'Onboarding follow-up: ' + r.CANDIDATE + ' - ' + x.task);
+        if (k === 'CANDIDATE_EMAIL') return mail(r.CANDIDATE_EMAIL, 'Your Sunstates onboarding: ' + x.task);
+        if (k === 'DAYS_OVER') return '<span class="pill p-late">' + esc(r.DAYS_OVER) + '</span>';
+        return null;
+      });
+    });
+  });
+  if (!(V.byTask || []).length) list.innerHTML = '<div class="card muted">No late tasks in today’s report.</div>';
+}
+
+function renderManagers() {
+  var host = document.getElementById('tab-managers');
+  host.innerHTML = '<h2>By hiring manager</h2><p class="muted">One row per hiring manager. "Late tasks" = their tasks open longer than the limit. Most late first. <b>Click a name to see only that manager across every tab.</b></p>';
+  var full = V.loaded.indexOf('weekly') >= 0;  // weekly report has open-task counts; task file gives late tasks only
+  var cols = full ? [['HELD_BY', 'Hiring manager'], ['HELD_BY_EMAIL', 'Email'], ['PEOPLE_WAITING', 'New hires waiting on them'], ['OPEN_TASKS', 'Open tasks'], ['LATE_TASKS', 'Late tasks'],
+    ['PCT_LATE', '% late'], ['OLDEST_DAYS_OPEN', 'Oldest task (days)'], ['MOST_LATE_TASK', 'Most often late'], ['BRANCHES', 'Branches']]
+    : [['HELD_BY', 'Hiring manager'], ['HELD_BY_EMAIL', 'Email'], ['PEOPLE_WAITING', 'New hires with a late task'], ['LATE_TASKS', 'Late tasks'],
+    ['OLDEST_DAYS_OPEN', 'Oldest task (days open)'], ['MOST_LATE_TASK', 'Most often late'], ['BRANCHES', 'Branches']];
+  table(host, V.managers || [], cols, 'by_hiring_manager', function (k, r) {
+      if (k === 'HELD_BY') return '<button class="linkbtn" type="button" data-mgr="' + esc(r.HELD_BY) + '" title="Show only ' + esc(r.HELD_BY) + '">' + esc(r.HELD_BY) + '</button>';
+      if (k === 'HELD_BY_EMAIL') return mail(r.HELD_BY_EMAIL, 'Onboarding: ' + r.LATE_TASKS + ' late tasks');
+      if (k === 'LATE_TASKS') return '<span class="pill p-late">' + esc(r.LATE_TASKS) + '</span>';
+      if (k === 'PCT_LATE') return esc(r.PCT_LATE) + '%';
+      return null;
+    });
+}
+
+var STUCK_SAY = {
+  '1 Onboarding never started': 'Accepted the offer, but onboarding has not started (no tasks, no background check). Check with the recruiter.',
+  '2 All steps done, never sent': 'Every onboarding step is done, but Phenom never sent them to WinTeam. HR / payroll: send or add them in WinTeam.',
+  '3 Transfer to WinTeam failed': 'Phenom tried to send them to WinTeam and it did not go through. Often a former employee who needs a rehire.'
+};
+function renderStuck() {
+  var host = document.getElementById('tab-stuck');
+  host.innerHTML = '<h2>Stuck outside tasks</h2><p class="muted">These new hires have no open task to chase, so they never show up in a task list.</p>';
+  var keys = Object.keys(V.stuck || {});
+  if (!keys.length) host.insertAdjacentHTML('beforeend', '<div class="card muted">Nobody stuck in today’s report.</div>');
+  keys.forEach(function (p) {
+    var g = document.createElement('div'); g.className = 'group';
+    g.innerHTML = '<h3>' + esc(p.replace(/^\d\s/, '')) + ' · ' + V.stuck[p].length + '</h3><p class="muted">' + esc(STUCK_SAY[p] || '') + '</p>';
+    host.appendChild(g);
+    table(g, V.stuck[p], [['CANDIDATE', 'New hire'], ['DAYS_STUCK', 'Days stuck'], ['LAST_STEP_DONE', 'Last step done'], ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['TRANSFER_TRIES', 'Tries'],
+      ['BRANCH', 'Branch'], ['HIRING_MANAGERS', 'Hiring managers'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']], 'stuck_' + p.replace(/\W+/g, '_'));
+  });
+}
+
+/* what each report column means, in plain words; per report type, then shared */
+var ROW_MEANS = {
+  alert1: 'One row = one late onboarding task. A new hire with 3 late tasks has 3 rows. Who is in: offer accepted in the last 90 days, not dropped, not yet sent to WinTeam.',
+  alert5: 'One row = one new hire who is stuck with no open task to chase. Who is in: offer accepted in the last 90 days, not dropped, not yet sent to WinTeam, not already an employee.',
+  weekly: 'One row = one person or team holding open onboarding tasks, with their open and late counts. Candidate forms are left out.',
+  cleanup: 'One row = one new hire Phenom still shows as waiting whose email is already on the employee list from the HR system.'
+};
+var COL_HELP = {
+  common: {
+    WHO_ACTS: 'The team that has to act: Hiring manager, Legal team, Candidate (the new hire must fill in a form) or HR / payroll.',
+    HELD_BY: 'The person or team the task is assigned to. For candidate forms this is the new hire.',
+    HELD_BY_EMAIL: 'Email of the person holding the task. Blank for a team (for example the legal team).',
+    ACTION: 'The onboarding step that is late.',
+    CANDIDATE: 'The new hire’s name.',
+    CANDIDATE_EMAIL: 'The new hire’s email.',
+    CANDIDATE_ID: 'The new hire’s ID in Phenom.',
+    DAYS_OVER: 'Days past the limit: DAYS_OPEN minus LIMIT_DAYS. Higher = later.',
+    DAYS_OPEN: 'Days since the task was opened.',
+    LIMIT_DAYS: 'Days allowed before the task counts as late: NORMAL_DAYS + 1.',
+    NORMAL_DAYS: 'Average days this step took when it was done in the last 120 days, rounded up. “No history: default 5” when there is no history.',
+    OPEN_SINCE: 'Date the task was opened.',
+    CRM_STATUS: 'Status Phenom shows on the task, for example Pending or Insufficiency raised.',
+    PRIORITY: 'Place in the list: 1 = most late.',
+    OFFER_ACCEPTED: 'Date the new hire accepted the offer.',
+    DAYS_SINCE_OFFER: 'Days since the offer was accepted.',
+    JOB_ID: 'The job’s requisition ID.',
+    JOB_TITLE: 'The job’s title.',
+    BRANCH: 'The branch on the job.',
+    REGION: 'The region on the job.',
+    OPS_ACCOUNT_MANAGER: 'The ops account manager on the job.',
+    HIRING_MANAGERS: 'Every hiring manager listed on the job.',
+    OPEN_TASKS: 'Onboarding tasks still open in Phenom for this new hire.'
+  },
+  alert5: {
+    PROBLEM: 'Why they are stuck. 1 Onboarding never started: offer accepted 2+ days ago, no task or background check yet. 2 All steps done, never sent: every step done 2+ days ago, Phenom never tried to send them to WinTeam. 3 Transfer to WinTeam failed: Phenom’s last try did not go through.',
+    DAYS_STUCK: 'Days in this state: since the offer (1), since the last step was done (2), since the last try to send to WinTeam (3).',
+    LAST_STEP_DONE: 'The last onboarding step that was closed, and when.',
+    LAST_TRANSFER: 'Result and date of Phenom’s last try to send them to WinTeam. “Never tried” = no try yet.',
+    TRANSFER_TRIES: 'How many times Phenom tried to send them to WinTeam.'
+  },
+  weekly: {
+    HELD_BY: 'The person or team holding the tasks.',
+    WHO_ACTS: 'Their role: Hiring manager, Legal team or HR / payroll.',
+    LATE_TASKS: 'Their open tasks past the limit.',
+    OPEN_TASKS: 'All their open tasks, late or not.',
+    PCT_LATE: 'LATE_TASKS as a percent of OPEN_TASKS.',
+    PEOPLE_WITH_LATE_TASKS: 'New hires with at least one late task waiting on them.',
+    PEOPLE_WAITING: 'New hires with any open task waiting on them.',
+    MOST_LATE_TASK: 'The step that is most often late for them.',
+    OLDEST_DAYS_OPEN: 'Days open of their oldest open task.',
+    AVG_DAYS_OPEN: 'Average days open of their open tasks.',
+    BRANCHES: 'Branches of the jobs these tasks belong to.',
+    OPS_ACCOUNT_MANAGERS: 'Ops account managers on those jobs.',
+    HELD_BY_EMAIL: 'Their email. Blank for a team.'
+  },
+  cleanup: {
+    GROUP_NAME: 'A Hired after the offer: the employee record starts on or after the offer (up to 14 days before counts too). B Rehired on an older employee record: the record is older than the offer, so a former or current employee. Check if they were rehired.',
+    EMPLOYEE_STATUS: 'Status on the employee list from the HR system.',
+    EMPLOYEE_HIRE_DATE: 'Hire date on the employee record.',
+    EMPLOYEE_ID: 'Employee number on the employee list.',
+    OPEN_TASKS: 'Onboarding tasks still open in Phenom. 0 = only the WinTeam step is left.',
+    LAST_TRANSFER: 'Phenom’s last try to send them to WinTeam, with the number of tries. Blank = never tried.',
+    CANDIDATE_EMAIL: 'The new hire’s email. This is what matched the employee list.'
+  }
+};
+function colHelp(k, c) { return (COL_HELP[k] || {})[c] || COL_HELP.common[c] || ''; }
+
+/* each uploaded report exactly as the email's CSV: same columns, same order, same header names */
+var FILE_FILTERS = ['WHO_ACTS', 'HELD_BY', 'ACTION', 'PROBLEM', 'GROUP_NAME', 'BRANCH', 'REGION'];
+function renderFiles() {
+  var host = document.getElementById('tab-files');
+  var KEY = { tasks: 'alert1', stuck: 'alert5', managers: 'weekly', cleanup: 'cleanup' };
+  var keep = {  // same rule as the dashboard when one hiring manager is picked
+    alert1: function (r) { return r.WHO_ACTS === 'Hiring manager' && r.HELD_BY === MGR; }, weekly: function (r) { return r.HELD_BY === MGR; },
+    alert5: function (r) { return namesHolder_(r.HIRING_MANAGERS, MGR); }, cleanup: function (r) { return namesHolder_(r.HIRING_MANAGERS, MGR); } };
+  var shown = {  // what the other tabs show, per report type, to prove they say the same
+    alert1: allLate().length, alert5: Object.keys(V.stuck || {}).reduce(function (t, k) { return t + V.stuck[k].length; }, 0),
+    weekly: V.loaded.indexOf('weekly') >= 0 ? (V.managers || []).length : null, cleanup: (V.cleanup || []).length };
+  var files = FILES.map(function (f) { var p = parseReportCsv(f.text), k = KEY[detectReport(p.rows)]; return { name: f.name, on: p.generatedOn, k: k, rows: k && MGR ? p.rows.filter(keep[k]) : p.rows }; })
+    .filter(function (f) { return f.k; });
+  var total = {}; files.forEach(function (f) { total[f.k] = (total[f.k] || 0) + f.rows.length; });
+  host.innerHTML = '<h2>Report files</h2><p class="muted">Each report exactly as the email sends it: same columns, same order, same names. The other tabs are built from these rows only. Hover a column name, or open “What each column means”, for a plain explanation.' +
+    (MGR ? ' <b>Showing only rows for ' + esc(MGR) + '</b>, same as the other tabs.' : '') + '</p>';
+  files.forEach(function (f) {
+    var g = document.createElement('div'); g.className = 'group';
+    var same = shown[f.k] == null ? '' : total[f.k] === shown[f.k] ? '<span class="pill p-ok">Same as the dashboard: ' + fmt(shown[f.k]) + ' rows</span>'
+      : '<span class="pill p-late">Dashboard shows ' + fmt(shown[f.k]) + ', files have ' + fmt(total[f.k]) + '</span>';
+    var cols = f.rows.length ? Object.keys(f.rows[0]).map(function (c) { return [c, c, colHelp(f.k, c)]; }) : [];
+    g.innerHTML = '<h3>' + esc(f.name.replace(/\.(csv|xlsx?)$/i, '')) + '</h3><p class="muted">' + (f.on ? 'Report generated on ' + esc(f.on) + ' · ' : '') + plural(f.rows.length, 'row') + ' · ' + same + '</p>' +
+      '<p class="rowmeans">' + esc(ROW_MEANS[f.k] || '') + '</p>' +
+      (cols.length ? '<details class="colhelp"><summary>What each column means (' + cols.length + ')</summary><table><tbody>' +
+        cols.map(function (c) { return '<tr><th>' + esc(c[0]) + '</th><td>' + esc(c[2] || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
+    host.appendChild(g);
+    if (!cols.length) { g.insertAdjacentHTML('beforeend', '<div class="card muted">No rows.</div>'); return; }
+    table(g, f.rows, cols, f.name.replace(/\.(csv|xlsx?)$/i, '').replace(/\W+/g, '_'), null,
+      cols.filter(function (c) { return FILE_FILTERS.indexOf(c[0]) >= 0; }));
+  });
+}
+
+function renderHired() {
+  var host = document.getElementById('tab-hired');
+  host.innerHTML = '<h2>Already hired in WinTeam</h2><p class="muted">Phenom still shows these people as waiting, but they are already active employees. Confirm, then Phenom closes their onboarding. Nobody needs to chase their open tasks.</p>';
+  table(host, V.cleanup || [], [['GROUP_NAME', 'Found as'], ['CANDIDATE', 'New hire'], ['EMPLOYEE_ID', 'Employee #'], ['EMPLOYEE_HIRE_DATE', 'Employee hire date'], ['OPEN_TASKS', 'Open tasks in Phenom'],
+    ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['BRANCH', 'Branch'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'Email']], 'already_hired', function (k, r) {
+      if (k === 'GROUP_NAME') return esc(String(r.GROUP_NAME).replace(/^[AB]\s/, ''));
+      return null;
+    });
+}
+
+/* ---------- charts (plain HTML bars; colours = who has to act, same in every chart) ---------- */
+var TEAM_COLOR = { 'Hiring manager': '#4543D9', 'Legal team': '#1D9C91', 'Candidate': '#C99400', 'HR / payroll': '#D9482B' };
+var ONE = '#4543D9', OTHER = '#B6B9C4';
+var fmt = function (x) { return Number(x).toLocaleString(); };
+var plural = function (k, w) { return fmt(k) + ' ' + w + (k === 1 ? '' : 's'); };
+/* click targets: each clickable bar stores a function in GO; one delegated handler runs it */
+var GO = [];
+function goAttr(fn) { if (!fn) return ''; GO.push(fn); return ' data-go="' + (GO.length - 1) + '" role="button" tabindex="0"'; }
+function runGo(e) {
+  var t = e.target.closest && e.target.closest('[data-go]');
+  if (!t || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); tip.style.display = 'none'; GO[+t.getAttribute('data-go')]();
+}
+document.addEventListener('click', runGo);
+document.addEventListener('keydown', runGo);
+function allLate() { return [].concat.apply([], (V.byTask || []).map(function (x) { return x.rows; })); }
+function goTask(name) {
+  goTab('tasks');
+  var d = [].slice.call(document.querySelectorAll('#taskList details')).filter(function (x) { return x.dataset.task === name; })[0];
+  if (!d) return;
+  d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function goSearch(tab, q) {
+  goTab(tab);
+  var i = document.querySelector('#tab-' + tab + ' .tools input');
+  if (i) { i.value = q; i.dispatchEvent(new Event('input')); i.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+function goGroup(idx) {
+  goTab('stuck');
+  var g = document.querySelectorAll('#tab-stuck .group')[idx];
+  if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/* list of late tasks behind one bar, shown in place of the charts with a way back */
+function drill(title, rows) {
+  var host = document.getElementById('tab-charts');
+  var mine = V.audience && V.audience.kind === 'manager';
+  var cols = lateCols();
+  rows = rows.slice().sort(function (a, b) { return n(b.DAYS_OVER) - n(a.DAYS_OVER); });
+  host.innerHTML = '<div class="drill"><button class="btn ghost back" type="button" id="drillBack">← Back to charts</button><h2>' + esc(title) + '</h2><p class="muted">' + plural(rows.length, 'late task') + ' for ' + plural(Object.keys(rows.reduce(function (o, r) { o[r.CANDIDATE_ID] = 1; return o; }, {})).length, 'new hire') + ', most late first. Search or download below.</p><div id="drillT"></div></div>';
+  document.getElementById('drillBack').onclick = function () { renderCharts(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  table(document.getElementById('drillT'), rows, cols, 'late_' + title.replace(/\W+/g, '_').slice(0, 40), function (k, r) {
+    if (k === 'WHO_ACTS') return pill(r.WHO_ACTS);
+    if (k === 'HELD_BY_EMAIL') return mail(r.HELD_BY_EMAIL, 'Onboarding follow-up: ' + r.CANDIDATE + ' - ' + r.ACTION);
+    if (k === 'CANDIDATE_EMAIL') return mail(r.CANDIDATE_EMAIL, 'Your Sunstates onboarding: ' + r.ACTION);
+    if (k === 'DAYS_OVER') return '<span class="pill p-late">' + esc(r.DAYS_OVER) + '</span>';
+    return null;
+  });
+  host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function byOver(rows) { return rows.slice().sort(function (a, b) { return n(b.DAYS_OVER) - n(a.DAYS_OVER); }); }
+function notIn(list, keyFn) { var named = {}; list.forEach(function (x) { if (!x.other) named[x.label] = 1; }); return function (r) { return !named[keyFn(r)]; }; }
+
+function hbars(list, unit, colorFn) {
+  var top = Math.max.apply(null, list.map(function (x) { return x.count; }).concat([1]));
+  return list.map(function (x) {
+    var c = x.other ? OTHER : (colorFn ? colorFn(x) : ONE);
+    return '<div class="hb"' + goAttr(x.go) + ' data-tip="' + esc(x.label + ': ' + plural(x.count, unit) + (x.team ? ' · ' + x.team : '') + (x.go ? ' · click to see them' : '')) + '"><span class="lab">' + esc(x.label) + '</span>' +
+      '<span class="tr"><i style="width:calc((100% - 44px) * ' + (x.count / top).toFixed(4) + ');background:' + c + '"></i><b>' + fmt(x.count) + '</b></span></div>';
+  }).join('');
+}
+function columns(list, unit, xLabel) {
+  var top = Math.max.apply(null, list.map(function (x) { return x.count; }).concat([1]));
+  var every = Math.ceil(list.length / 10);  // show at most ~10 axis labels
+  return '<div class="cols">' + list.map(function (x) {
+    return '<div class="c"' + goAttr(x.go) + ' data-tip="' + esc(xLabel(x.label) + ': ' + plural(x.count, unit) + (x.go ? ' · click to see them' : '')) + '"><b>' + (x.count ? fmt(x.count) : '') + '</b><i style="height:' + (x.count / top * 100).toFixed(1) + '%;background:' + ONE + '"></i></div>';
+  }).join('') + '</div><div class="cols-x">' + list.map(function (x, i) { return '<span>' + (i % every ? '' : esc(xLabel(x.label))) + '</span>'; }).join('') + '</div>';
+}
+function asTable(list, a, b, xLabel) {
+  return '<details><summary>Show the numbers</summary><table><thead><tr><th>' + esc(a) + '</th><th>' + esc(b) + '</th></tr></thead><tbody>' +
+    list.map(function (x) { return '<tr><td>' + esc(xLabel ? xLabel(x.label) : x.label) + '</td><td>' + fmt(x.count) + '</td></tr>'; }).join('') + '</tbody></table></details>';
+}
+var TBL = [];  // table view behind each chart: {rows, cols, name, cellFn, filters}, drawn on first open
+function card(title, take, body, wide, tbl) {
+  var sw = tbl ? '<div class="seg" role="group" aria-label="View"><button type="button" aria-pressed="true" data-view="chart">Chart</button>' +
+    '<button type="button" aria-pressed="false" data-view="table" data-tbl="' + (TBL.push(tbl) - 1) + '">Table</button></div>' : '';
+  return '<div class="card chart' + (wide ? ' wide' : '') + '"><div class="ch-head"><h3>' + title + '</h3>' + sw + '</div><p class="take">' + take + '</p>' +
+    '<div class="v-chart">' + body + '</div>' + (tbl ? '<div class="v-table" hidden></div>' : '') + '</div>';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-view]');
+  if (!b) return;
+  var c = b.closest('.chart'), t = b.getAttribute('data-view') === 'table', vt = c.querySelector('.v-table');
+  c.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+  c.querySelector('.v-chart').hidden = t; vt.hidden = !t; c.classList.toggle('as-table', t);
+  if (t && !vt.childNodes.length) { var s = TBL[+c.querySelector('[data-tbl]').getAttribute('data-tbl')]; table(vt, s.rows, s.cols, s.name, s.cellFn, s.filters); }
+});
+function lateCols() {  // same columns as the drill-down list
+  var mine = V.audience && V.audience.kind === 'manager';
+  return [['WHO_ACTS', 'Who acts'], ['ACTION', 'Step']].concat(TASK_COLS.filter(function (c) { return !(mine && (c[0] === 'HELD_BY' || c[0] === 'HELD_BY_EMAIL')); }));
+}
+function lateCell(k, r) {
+  if (k === 'WHO_ACTS') return pill(r.WHO_ACTS);
+  if (k === 'HELD_BY_EMAIL') return mail(r.HELD_BY_EMAIL, 'Onboarding follow-up: ' + r.CANDIDATE + ' - ' + r.ACTION);
+  if (k === 'CANDIDATE_EMAIL') return mail(r.CANDIDATE_EMAIL, 'Your Sunstates onboarding: ' + r.ACTION);
+  if (k === 'DAYS_OVER') return '<span class="pill p-late">' + esc(r.DAYS_OVER) + '</span>';
+  return null;
+}
+function lateTbl(rows, name, extra) {  // extra = [key, label] the chart is about, shown first and filterable
+  var mine = V.audience && V.audience.kind === 'manager';
+  var f = [['WHO_ACTS', 'Who acts'], ['ACTION', 'Step'], ['BRANCH', 'Branch']].concat(mine ? [] : [['HELD_BY', 'Waiting on']]);
+  return { rows: rows, cols: (extra ? [extra] : []).concat(lateCols()), name: name, cellFn: lateCell, filters: (extra ? [extra] : []).concat(f) };
+}
+var shortDate = function (d) { var t = new Date(d + 'T00:00:00Z'); return isNaN(t) ? d : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+
+function renderCharts() {
+  var host = document.getElementById('tab-charts'), c = V.charts || {}, mine = V.audience && V.audience.kind === 'manager';
+  var lateTotal = (c.aging || []).reduce(function (s, x) { return s + x.count; }, 0);
+  var out = '';
+  GO = []; TBL = [];
+  var rows = allLate(), branchOf = function (r) { return r.BRANCH || '(no branch)'; };
+  (c.aging || []).forEach(function (x, i) { var b = AGE_BUCKETS[i]; x.go = x.count && function () { drill(x.label + ' past the limit', rows.filter(function (r) { var d = n(r.DAYS_OVER); return d >= b[0] && d <= b[1]; })); }; });
+  (c.byTask || []).forEach(function (x) { x.go = x.other ? function () { drill('Other late steps', rows.filter(notIn(c.byTask, function (r) { return r.ACTION; }))); } : function () { goTask(x.label); }; });
+  (c.offerWeeks || []).forEach(function (x) { x.go = function () { drill('Offer accepted in the week of ' + shortDate(x.label), rows.filter(function (r) { return weekOf_(r.OFFER_ACCEPTED) === x.label; })); }; });
+  (c.managers || []).forEach(function (x) { x.go = !x.other && function () { setManager(x.label); }; });
+  (c.branches || []).forEach(function (x) { x.go = x.other ? function () { drill('Other branches', rows.filter(notIn(c.branches, branchOf))); } : function () { drill('Branch: ' + x.label, rows.filter(function (r) { return branchOf(r) === x.label; })); }; });
+  if (lateTotal) {
+    var over2w = c.aging.slice(3).reduce(function (s, x) { return s + x.count; }, 0);
+    out += card('How late are the late tasks?', '<b>' + plural(over2w, 'task') + '</b> of ' + fmt(lateTotal) + ' (' + Math.round(over2w / lateTotal * 100) + '%) are more than 2 weeks past their limit. These are the oldest and should be closed first.',
+      columns(c.aging, 'late task', function (l) { return l; }) + asTable(c.aging, 'Days past the limit', 'Late tasks'), false,
+      lateTbl(byOver(rows.map(function (r) { var d = n(r.DAYS_OVER), b = AGE_BUCKETS.filter(function (x) { return d >= x[0] && d <= x[1]; })[0]; return Object.assign({ LATE_BY: b ? b[2] : '' }, r); })), 'late_by_age', ['LATE_BY', 'Days past the limit']));
+    var teams = {}; c.byTask.forEach(function (x) { if (x.team) teams[x.team] = 1; });
+    var tk = Object.keys(teams), first = c.byTask[0];
+    out += card(mine ? (V.audience.viewing ? esc(firstName(V.audience.name)) + '’s late tasks by step' : 'Your late tasks by step') : 'Which steps are late', '<b>' + esc(first.label) + '</b> has the most late tasks: ' + fmt(first.count) + ' (' + Math.round(first.count / lateTotal * 100) + '% of all late tasks).',
+      (tk.length > 1 ? '<div class="legend">' + tk.map(function (t) { return '<span><i style="background:' + (TEAM_COLOR[t] || ONE) + '"></i>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+      hbars(c.byTask, 'late task', function (x) { return TEAM_COLOR[x.team] || ONE; }) + asTable(c.byTask, 'Step', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_step'));
+    if (c.offerWeeks.length) {
+      var peak = c.offerWeeks.slice().sort(function (a, b) { return b.count - a.count; })[0];
+      var people = c.offerWeeks.reduce(function (s, x) { return s + x.count; }, 0);
+      out += card('When these new hires accepted their offer', 'Each bar is one week, by the Monday it starts. <b>' + plural(people, 'new hire') + '</b> have a late task; the most (' + fmt(peak.count) + ') accepted in the week of ' + esc(shortDate(peak.label)) + '. Bars on the left have been waiting the longest.',
+        columns(c.offerWeeks, 'new hire', shortDate) + asTable(c.offerWeeks, 'Week of', 'New hires with a late task', shortDate), true,
+        lateTbl(byOver(rows.map(function (r) { return Object.assign({ OFFER_WEEK: weekOf_(r.OFFER_ACCEPTED) }, r); })), 'late_by_offer_week', ['OFFER_WEEK', 'Offer week (Monday)']));
+    }
+    if (!mine && c.managers.length > 1) {
+      var mt = c.managers.filter(function (x) { return !x.other; }).reduce(function (s, x) { return s + x.count; }, 0), all = c.managers.reduce(function (s, x) { return s + x.count; }, 0);
+      out += card('Hiring managers with the most late tasks', 'The top ' + Math.min(10, c.managers.filter(function (x) { return !x.other; }).length) + ' hold <b>' + Math.round(mt / all * 100) + '%</b> of late hiring-manager tasks. Following up with them clears the most.',
+        hbars(c.managers.filter(function (x) { return !x.other; }), 'late task') + asTable(c.managers, 'Hiring manager', 'Late tasks'), false,
+        lateTbl(byOver(rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; })), 'late_hiring_manager_tasks'));
+    }
+    if (c.branches.length > 1) {
+      out += card('Late tasks by branch', '<b>' + esc(c.branches[0].label) + '</b> has the most: ' + fmt(c.branches[0].count) + '.',
+        hbars(c.branches, 'late task') + asTable(c.branches, 'Branch', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_branch'));
+    }
+  }
+  var st = Object.keys(V.stuck || {});
+  if (st.length) {
+    var sl = st.map(function (p, i) { return { label: p.replace(/^\d\s/, ''), count: V.stuck[p].length, go: function () { goGroup(i); } }; });
+    out += card('Stuck outside tasks', 'New hires with no open task to chase. <b>' + plural(sl.reduce(function (s, x) { return s + x.count; }, 0), 'new hire') + '</b> in total.',
+      hbars(sl, 'new hire') + asTable(sl, 'Problem', 'New hires'), false, {
+        rows: [].concat.apply([], st.map(function (p) { return V.stuck[p].map(function (r) { return Object.assign({ PROBLEM_: p.replace(/^\d\s/, '') }, r); }); })), name: 'stuck_outside_tasks',
+        cols: [['PROBLEM_', 'Problem'], ['CANDIDATE', 'New hire'], ['DAYS_STUCK', 'Days stuck'], ['LAST_STEP_DONE', 'Last step done'], ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['TRANSFER_TRIES', 'Tries'],
+          ['BRANCH', 'Branch'], ['HIRING_MANAGERS', 'Hiring managers'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']],
+        filters: [['PROBLEM_', 'Problem'], ['BRANCH', 'Branch']] });
+  }
+  if ((V.cleanup || []).length) {
+    var g = {}; V.cleanup.forEach(function (r) { var k = String(r.GROUP_NAME).replace(/^[AB]\s/, ''); g[k] = (g[k] || 0) + 1; });
+    var gl = Object.keys(g).map(function (k) { return { label: k, count: g[k], go: function () { goSearch('hired', k); } }; }).sort(function (a, b) { return b.count - a.count; });
+    out += card('Already hired in WinTeam', '<b>' + plural(V.cleanup.length, 'person') .replace('persons', 'people') + '</b> Phenom still shows as waiting. Closing them shrinks the backlog with no follow-up needed.',
+      hbars(gl, 'person') + asTable(gl, 'Found as', 'People'), false, {
+        rows: V.cleanup.map(function (r) { return Object.assign({ FOUND_AS: String(r.GROUP_NAME).replace(/^[AB]\s/, '') }, r); }), name: 'already_hired',
+        cols: [['FOUND_AS', 'Found as'], ['CANDIDATE', 'New hire'], ['EMPLOYEE_STATUS', 'Employee status'], ['EMPLOYEE_HIRE_DATE', 'Employee hire date'], ['EMPLOYEE_ID', 'Employee #'], ['OPEN_TASKS', 'Open tasks in Phenom'],
+          ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['BRANCH', 'Branch'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'Email']],
+        filters: [['FOUND_AS', 'Found as'], ['BRANCH', 'Branch']] });
+  }
+  host.innerHTML = '<h2>Charts</h2><p class="muted">The same report, as pictures. <b>Click any bar to see the people behind it.</b> Hover for the number. <b>Switch any chart to Table</b> to see its rows, then filter, search or download them.</p><div class="charts">' +
+    (out || '<div class="card muted">No charts for this file.</div>') + '</div>';
+}
+var tip = document.getElementById('tip');
+document.addEventListener('mouseover', function (e) {
+  var t = e.target.closest && e.target.closest('[data-tip]');
+  if (!t) { tip.style.display = 'none'; return; }
+  tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block';
+});
+document.addEventListener('mousemove', function (e) {
+  if (tip.style.display !== 'block') return;
+  var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+});
+
+/* ---------- one hiring manager across the whole page ---------- */
+function setManager(name) {
+  var cur = document.querySelector('.tabs button[aria-selected=true]');
+  MGR = name || '';
+  V = MGR ? viewFromFiles(FILES, Date.now(), MGR) : BASE;
+  renderAll(cur && cur.dataset.tab);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.getElementById('mgrSel').onchange = function () { setManager(this.value); };
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-mgr]');
+  if (b) setManager(b.getAttribute('data-mgr'));
+});
+
+/* ---------- start ---------- */
+show(false);
+</script>
+</body>
+</html>
