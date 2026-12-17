@@ -240,12 +240,12 @@ function csvRows_(text) {
   return rows;
 }
 
-/** Report Builder CSV (optional "New Report / Report generated on" preamble) -> {generatedOn, rows: [{COLUMN: value}]} */
+/** Report Builder CSV (optional preamble: "Report generated on" from a manual export, "Date Created:" from a scheduled email) -> {generatedOn, rows: [{COLUMN: value}]} */
 function parseReportCsv(text) {
   var all = csvRows_(text), generatedOn = null, h = -1, i, m;
   for (i = 0; i < all.length; i++) {
     var cells = all[i].filter(function (x) { return x.trim() !== ''; });
-    m = all[i].join(' ').match(/Report generated on (\d{4}-\d{2}-\d{2})/);
+    m = all[i].join(' ').match(/(?:Report generated on|Date Created:) *(\d{4}-\d{2}-\d{2})/);
     if (m) generatedOn = m[1];
     // header = first row of 2+ cells that all look like Report Builder column names
     if (cells.length >= 2 && cells.every(function (x) { return /^[A-Z][A-Z0-9_]*$/.test(x.trim()); })) { h = i; break; }
