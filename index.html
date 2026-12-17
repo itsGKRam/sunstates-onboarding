@@ -150,6 +150,28 @@ details.colhelp td{padding:6px 12px}
 .cols .c[data-go]:hover i,.cols .c[data-go]:focus-visible i{filter:brightness(1.25)}
 [data-go]:focus-visible{outline:3px solid var(--lilac-100);outline-offset:1px}
 .drill{margin-bottom:18px}.drill .back{margin-bottom:14px}
+.persp{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.persp button{font:inherit;font-size:14px;font-weight:500;padding:8px 16px;border-radius:999px;border:1px solid var(--lilac-300);background:var(--bg-1);color:var(--lilac-300);cursor:pointer}
+.persp button[aria-pressed=true]{background:var(--lilac-300);color:#fff}
+.persp button:focus-visible,.builder select:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}
+.persp-say{background:var(--lilac-50);border-radius:12px;padding:12px 16px;margin:8px 0 18px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--bg-2);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--fg-3)}
+.builder .ctl{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 14px}
+.builder label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500;color:var(--fg-3)}
+.builder select{padding:8px 10px;border:1px solid var(--border-1);border-radius:10px;background:var(--bg-1);font:inherit;font-size:14px;max-width:240px}
+.builder select:disabled{opacity:.5}
+.hb .tr .stack{display:flex;gap:2px;flex:none;min-width:3px}
+.hb .tr .stack i{height:14px;border-radius:0;min-width:2px}.hb .tr .stack i:last-child{border-radius:0 4px 4px 0}
+.share{display:flex;gap:2px;height:28px;margin:6px 0 12px}.share i{display:block;height:100%;min-width:3px}
+.share i:first-child{border-radius:4px 0 0 4px}.share i:last-child{border-radius:0 4px 4px 0}
+.share-l{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 12px;font-size:14px;align-items:center}
+.share-l>div{display:contents}.share-l i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.share-l .num{text-align:right;font-variant-numeric:tabular-nums}
+table.plain{border-collapse:collapse;width:100%;font-size:14px}table.plain th,table.plain td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--border-2)}
+table.plain td.num,table.plain th.num{text-align:right;font-variant-numeric:tabular-nums}
+.guide h3{margin:18px 0 4px}
 #tip{position:fixed;pointer-events:none;background:var(--fg-1);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;z-index:10;max-width:280px;display:none}
 footer{padding:28px 0 48px;color:var(--fg-3);font-size:13px;border-top:1px solid var(--border-2)}
 @media (max-width:860px){.tiles{grid-template-columns:1fr 1fr}.grid2,.charts{grid-template-columns:1fr}}
@@ -411,6 +433,75 @@ function chartsFrom(taskRows) {
   };
 }
 
+/** Column type, for picking charts: 'number', 'date', 'id' (look-up only: IDs, emails, PRIORITY) or 'text'. */
+function columnKinds(rows) {
+  var out = {};
+  if (!rows || !rows.length) return out;
+  Object.keys(rows[0]).forEach(function (c) {
+    if (/EMAIL|_ID$|^PRIORITY$/.test(c)) { out[c] = 'id'; return; }
+    var vals = rows.map(function (r) { return String(r[c] == null ? '' : r[c]).trim(); }).filter(Boolean);
+    if (vals.length && vals.every(function (v) { return /^\d{4}-\d{2}-\d{2}/.test(v); })) out[c] = 'date';
+    else if (vals.length && vals.every(function (v) { return /^-?\d+(\.\d+)?$/.test(v); })) out[c] = 'number';
+    else out[c] = 'text';
+  });
+  return out;
+}
+
+/**
+ * Any report rows -> chart data. spec: {by, measure: 'rows' | 'people' | 'avg:COL' | 'max:COL' | 'sum:COL', split?, top?}
+ * Dates group by week (Monday), in time order; otherwise biggest first. split (counts only): top 4 values named, rest "Other".
+ * Returns {items: [{label, value, rows, parts?, other?}], splits?, dated}.
+ */
+function aggregate(rows, spec, kinds) {
+  kinds = kinds || columnKinds(rows);
+  var keyOf = function (r, c) {
+    var v = r[c] == null ? '' : String(r[c]).trim();
+    if (!v) return '(blank)';
+    return kinds[c] === 'date' ? (weekOf_(v) || v) : v;
+  };
+  var m = String(spec.measure || 'rows').split(':'), fn = m[0], col = m[1];
+  var value = function (rs) {
+    if (fn === 'rows') return rs.length;
+    if (fn === 'people') { var s = {}; rs.forEach(function (r) { s[r.CANDIDATE_ID || r.CANDIDATE || r.HELD_BY] = 1; }); return Object.keys(s).length; }
+    var xs = rs.map(function (r) { return parseFloat(r[col]); }).filter(function (x) { return !isNaN(x); });
+    if (!xs.length) return 0;
+    var sum = xs.reduce(function (a, b) { return a + b; }, 0);
+    return fn === 'sum' ? sum : fn === 'max' ? Math.max.apply(null, xs) : Math.round(sum / xs.length * 10) / 10;
+  };
+  var g = {};
+  rows.forEach(function (r) { var k = keyOf(r, spec.by); (g[k] = g[k] || []).push(r); });
+  var dated = kinds[spec.by] === 'date';
+  var items = Object.keys(g).map(function (k) { return { label: k, rows: g[k], value: value(g[k]) }; })
+    .sort(dated ? function (a, b) { return a.label < b.label ? -1 : 1; } : function (a, b) { return b.value - a.value || (a.label < b.label ? -1 : 1); });
+  if (!dated && spec.top && items.length > spec.top) {
+    var rest = [].concat.apply([], items.slice(spec.top).map(function (x) { return x.rows; }));
+    items = items.slice(0, spec.top).concat([{ label: 'Everything else (' + (items.length - spec.top) + ')', rows: rest, value: value(rest), other: true }]);
+  }
+  var out = { items: items, dated: dated };
+  if (spec.split) {
+    var tot = {};
+    rows.forEach(function (r) { var k = keyOf(r, spec.split); tot[k] = (tot[k] || 0) + 1; });
+    var keys = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a] || (a < b ? -1 : 1); });
+    var named = keys.slice(0, 4);
+    out.splits = named.concat(keys.length > 4 ? ['Other'] : []);
+    items.forEach(function (x) {
+      x.parts = {};
+      out.splits.forEach(function (s) { x.parts[s] = 0; });
+      x.rows.forEach(function (r) { var k = keyOf(r, spec.split); x.parts[named.indexOf(k) >= 0 ? k : 'Other'] += 1; });
+    });
+  }
+  return out;
+}
+
+var LATE_SHARE = [[0, 0, 'None late'], [0.01, 25, '1–25% late'], [25.01, 50, '26–50% late'], [50.01, 75, '51–75% late'], [75.01, 100, '76–100% late']];
+/** Weekly scorecard rows -> how many holders (with open tasks) fall in each % late band. */
+function lateShareBuckets(rows) {
+  var live = (rows || []).filter(function (r) { return num_(r.OPEN_TASKS) > 0; });
+  return LATE_SHARE.map(function (b) {
+    return { label: b[2], count: live.filter(function (r) { var p = num_(r.PCT_LATE); return p >= b[0] && p <= b[1]; }).length };
+  });
+}
+
 /** Does a comma-separated HIRING_MANAGERS list name this person? */
 function namesHolder_(list, holder) {
   return String(list || '').split(',').some(function (x) { return x.trim() === holder; });
@@ -451,10 +542,12 @@ function viewFromFiles(files, nowMs, holder) {
   v.audience = holder ? { kind: 'manager', name: holder, viewing: true } : reports.alert1 ? audienceOf(reports.alert1.rows) : { kind: 'central', name: null };
   if (!reports.weekly && reports.alert1) v.managers = managersFromTasks(reports.alert1.rows);
   v.charts = chartsFrom(reports.alert1 ? reports.alert1.rows : []);
+  v.rows = {};
+  v.loaded.forEach(function (k) { v.rows[k] = reports[k].rows; });
   return v;
 }
 
-if (typeof module !== 'undefined') module.exports = { parseReportCsv: parseReportCsv, findCsvLink: findCsvLink, buildView: buildView, detectReport: detectReport, audienceOf: audienceOf, managersFromTasks: managersFromTasks, viewFromFiles: viewFromFiles, chartsFrom: chartsFrom };
+if (typeof module !== 'undefined') module.exports = { parseReportCsv: parseReportCsv, findCsvLink: findCsvLink, buildView: buildView, detectReport: detectReport, audienceOf: audienceOf, managersFromTasks: managersFromTasks, viewFromFiles: viewFromFiles, chartsFrom: chartsFrom, columnKinds: columnKinds, aggregate: aggregate, lateShareBuckets: lateShareBuckets };
 </script>
 
 <script>
@@ -489,7 +582,7 @@ function addFiles(list) {
       err.textContent = (read.length === 1 ? 'This file is' : 'These files are') + ' not one of the onboarding alert reports. Open the Phenom alert email and download its attached report.';
       return;
     }
-    FILES = all; V = BASE = v; MGR = ''; show(true); renderAll();
+    FILES = all; V = BASE = v; MGR = ''; PERSP = null; CB = null; show(true); renderAll();
   }).catch(function (e) { err.textContent = 'Could not open the file: ' + e.message; });
 }
 
@@ -501,7 +594,7 @@ var drop = document.getElementById('drop');
 ['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
 ['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }); });
 document.addEventListener('drop', function (e) { addFiles(e.dataTransfer && e.dataTransfer.files); });
-document.getElementById('logoutBtn').onclick = function () { FILES = []; V = BASE = null; MGR = ''; show(false); };
+document.getElementById('logoutBtn').onclick = function () { FILES = []; V = BASE = null; MGR = ''; PERSP = null; CB = null; show(false); };
 
 function show(app) {
   document.getElementById('loginView').classList.toggle('hidden', app);
@@ -544,7 +637,7 @@ function table(host, rows, cols, fileName, cellFn, filters) {
   host.insertAdjacentHTML('beforeend',
     '<div class="tools"><input type="search" id="' + id + 'q" placeholder="Search name, email, branch, manager…" aria-label="Search this list">' + sel +
     '<span class="muted" id="' + id + 'c"></span><span class="grow"></span><button class="btn primary" type="button" id="' + id + 'd">Download this list</button></div>' +
-    '<div class="tbl"><table><thead><tr>' + cols.map(function (c, i) { return '<th class="sortable' + (c[2] ? ' hint' : '') + '" data-col="' + i + '" aria-sort="none"' + (c[2] ? ' title="' + esc(c[2]) + '"' : ' title="Click to sort"') + '>' + esc(c[1]) + '<span class="arr"></span></th>'; }).join('') + '</tr></thead><tbody id="' + id + 'b"></tbody></table></div>');
+    '<div class="tbl"><table><thead><tr>' + cols.map(function (c, i) { return '<th class="sortable' + ((c[2] || anyHelp(c[0])) ? ' hint' : '') + '" data-col="' + i + '" aria-sort="none"' + ((c[2] || anyHelp(c[0])) ? ' title="' + esc(c[2] || anyHelp(c[0])) + '"' : ' title="Click to sort"') + '>' + esc(c[1]) + '<span class="arr"></span></th>'; }).join('') + '</tr></thead><tbody id="' + id + 'b"></tbody></table></div>');
   var view = rows;
   function draw() {
     var q = document.getElementById(id + 'q').value.trim().toLowerCase();
@@ -604,7 +697,7 @@ function renderAll(keepTab) {
   document.getElementById('mgrSel').innerHTML = '<option value="">Everyone (' + plural(ms.length, 'hiring manager') + ')</option>' +
     ms.map(function (m) { return '<option value="' + esc(m.HELD_BY) + '"' + (m.HELD_BY === MGR ? ' selected' : '') + '>' + esc(m.HELD_BY) + ' · ' + plural(n(m.LATE_TASKS), 'late task') + ' · ' + plural(n(m.PEOPLE_WAITING), 'new hire') + '</option>'; }).join('');
   // tabs: only what the uploaded files can show
-  var show = { today: true, charts: V.loaded.indexOf('alert1') >= 0 || V.loaded.indexOf('alert5') >= 0 || V.loaded.indexOf('cleanup') >= 0, tasks: V.loaded.indexOf('alert1') >= 0, managers: (V.managers || []).length > 1 && a.kind !== 'manager',
+  var show = { today: true, charts: V.loaded.length > 0, tasks: V.loaded.indexOf('alert1') >= 0, managers: (V.managers || []).length > 1 && a.kind !== 'manager',
                stuck: V.loaded.indexOf('alert5') >= 0, hired: V.loaded.indexOf('cleanup') >= 0, files: true };
   document.querySelectorAll('.tabs button').forEach(function (btn) { btn.classList.toggle('hidden', !show[btn.dataset.tab]); });
   document.querySelector('.tabs button[data-tab="tasks"]').textContent = a.kind === 'manager' ? (a.viewing ? firstName(a.name) + '’s late tasks' : 'Your late tasks') : 'By task';
@@ -693,7 +786,7 @@ function renderManagers() {
   var full = V.loaded.indexOf('weekly') >= 0;  // weekly report has open-task counts; task file gives late tasks only
   var cols = full ? [['HELD_BY', 'Hiring manager'], ['HELD_BY_EMAIL', 'Email'], ['PEOPLE_WAITING', 'New hires waiting on them'], ['OPEN_TASKS', 'Open tasks'], ['LATE_TASKS', 'Late tasks'],
     ['PCT_LATE', '% late'], ['OLDEST_DAYS_OPEN', 'Oldest task (days)'], ['MOST_LATE_TASK', 'Most often late'], ['BRANCHES', 'Branches']]
-    : [['HELD_BY', 'Hiring manager'], ['HELD_BY_EMAIL', 'Email'], ['PEOPLE_WAITING', 'New hires with a late task'], ['LATE_TASKS', 'Late tasks'],
+    : [['HELD_BY', 'Hiring manager'], ['HELD_BY_EMAIL', 'Email'], ['PEOPLE_WAITING', 'New hires with a late task', 'New hires with at least one late task waiting on them.'], ['LATE_TASKS', 'Late tasks'],
     ['OLDEST_DAYS_OPEN', 'Oldest task (days open)'], ['MOST_LATE_TASK', 'Most often late'], ['BRANCHES', 'Branches']];
   table(host, V.managers || [], cols, 'by_hiring_manager', function (k, r) {
       if (k === 'HELD_BY') return '<button class="linkbtn" type="button" data-mgr="' + esc(r.HELD_BY) + '" title="Show only ' + esc(r.HELD_BY) + '">' + esc(r.HELD_BY) + '</button>';
@@ -754,6 +847,7 @@ var COL_HELP = {
     REGION: 'The region on the job.',
     OPS_ACCOUNT_MANAGER: 'The ops account manager on the job.',
     HIRING_MANAGERS: 'Every hiring manager listed on the job.',
+    RECRUITERS: 'Every recruiter listed on the job. A recruiter can filter or group by it to see only their new hires.',
     OPEN_TASKS: 'Onboarding tasks still open in Phenom for this new hire.'
   },
   alert5: {
@@ -936,67 +1030,297 @@ function lateTbl(rows, name, extra) {  // extra = [key, label] the chart is abou
 }
 var shortDate = function (d) { var t = new Date(d + 'T00:00:00Z'); return isNaN(t) ? d : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
 
+/* ---------- perspectives: the same report seen from each seat ---------- */
+var PERSP = null;  // null = pick from the file that was loaded
+var PERSPECTIVES = [
+  ['all', 'Everything', 'Every chart for the files you loaded.'],
+  ['hm', 'Hiring manager', 'Which new hires are waiting on a hiring manager, and for how long. Clear the oldest first.'],
+  ['recruiter', 'Recruiter', 'New hires who still owe a form, or who never started onboarding. These are the people to nudge.'],
+  ['onboarding', 'Onboarding team', 'Where every new hire is held up, who has to act, and who can be closed because they are already in WinTeam.'],
+  ['legal', 'Legal', 'Approvals and reviews waiting on legal, oldest first, and which ones are really waiting on the new hire.'],
+  ['exec', 'Executive', 'The headline: how big the backlog is, how old it is, and which managers and branches drive it.']
+];
+var PERSP_TEAM = { hm: 'Hiring manager', recruiter: 'Candidate', legal: 'Legal team' };
+var PERSP_NOUN = { hm: 'hiring manager task', recruiter: 'candidate form', legal: 'legal task' };
+function defaultPersp() { return { manager: 'hm', managers: 'hm', legal: 'legal', candidate: 'recruiter' }[V.audience && V.audience.kind] || 'all'; }
+function persRows() { var t = PERSP_TEAM[PERSP], rows = allLate(); return t ? rows.filter(function (r) { return r.WHO_ACTS === t; }) : rows; }
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-persp]');
+  if (b) { PERSP = b.getAttribute('data-persp'); renderCharts(); }
+});
+
+/* plain names for every report column (hover text comes from COL_HELP) */
+var COL_NAME = {
+  PRIORITY: 'Priority', DAYS_OVER: 'Days late', CANDIDATE: 'New hire', CANDIDATE_ID: 'Phenom ID', CANDIDATE_EMAIL: 'New hire email', ACTION: 'Step',
+  WHO_ACTS: 'Who acts', HELD_BY: 'Waiting on', HELD_BY_EMAIL: 'Waiting on: email', DAYS_OPEN: 'Days open', LIMIT_DAYS: 'Limit (days)',
+  NORMAL_DAYS: 'Normal time (days)', OPEN_SINCE: 'Open since', CRM_STATUS: 'Status in Phenom', OFFER_ACCEPTED: 'Offer accepted',
+  DAYS_SINCE_OFFER: 'Days since offer', JOB_ID: 'Job ID', JOB_TITLE: 'Job title', BRANCH: 'Branch', REGION: 'Region',
+  OPS_ACCOUNT_MANAGER: 'Ops account manager', HIRING_MANAGERS: 'Hiring managers on the job', RECRUITERS: 'Recruiters on the job', PROBLEM: 'Problem', DAYS_STUCK: 'Days stuck',
+  LAST_STEP_DONE: 'Last step done', OPEN_TASKS: 'Open tasks', TRANSFER_TRIES: 'Tries to send to WinTeam', LAST_TRANSFER: 'Last transfer to WinTeam',
+  PEOPLE_WAITING: 'New hires waiting', LATE_TASKS: 'Late tasks', PCT_LATE: '% late', PEOPLE_WITH_LATE_TASKS: 'New hires with a late task',
+  OLDEST_DAYS_OPEN: 'Oldest task (days open)', AVG_DAYS_OPEN: 'Average days open', MOST_LATE_TASK: 'Most often late', BRANCHES: 'Branches',
+  OPS_ACCOUNT_MANAGERS: 'Ops account managers', GROUP_NAME: 'Found as', EMPLOYEE_ID: 'Employee #', EMPLOYEE_HIRE_DATE: 'Employee hire date',
+  EMPLOYEE_STATUS: 'Employee status'
+};
+function colName(c) { return COL_NAME[c] || c; }
+function anyHelp(c) {
+  if (COL_HELP.common[c]) return COL_HELP.common[c];
+  for (var k in COL_HELP) if (COL_HELP[k][c]) return COL_HELP[k][c];
+  return '';
+}
+var REPORT_NAME = { alert1: 'Late onboarding tasks', alert5: 'Stuck outside tasks', weekly: 'Open and late tasks by person', cleanup: 'Already in WinTeam' };
+var REPORT_UNIT = { alert1: 'late task', alert5: 'new hire', weekly: 'task holder', cleanup: 'new hire' };
+var SERIES = ['#4543D9', '#1D9C91', '#C99400', '#D9482B'];  // validated categorical order; 5th+ folds into Other (grey)
+
 function renderCharts() {
-  var host = document.getElementById('tab-charts'), c = V.charts || {}, mine = V.audience && V.audience.kind === 'manager';
-  var lateTotal = (c.aging || []).reduce(function (s, x) { return s + x.count; }, 0);
-  var out = '';
+  var host = document.getElementById('tab-charts');
+  if (!PERSP) PERSP = defaultPersp();
+  var P = PERSP, on = function (list) { return list.indexOf(P) >= 0; };
+  var mine = V.audience && V.audience.kind === 'manager';
+  var rows = persRows(), c = chartsFrom(rows), noun = PERSP_NOUN[P] || 'task';
+  var lateTotal = rows.length, out = '';
   GO = []; TBL = [];
-  var rows = allLate(), branchOf = function (r) { return r.BRANCH || '(no branch)'; };
+  var branchOf = function (r) { return r.BRANCH || '(no branch)'; };
   (c.aging || []).forEach(function (x, i) { var b = AGE_BUCKETS[i]; x.go = x.count && function () { drill(x.label + ' past the limit', rows.filter(function (r) { var d = n(r.DAYS_OVER); return d >= b[0] && d <= b[1]; })); }; });
   (c.byTask || []).forEach(function (x) { x.go = x.other ? function () { drill('Other late steps', rows.filter(notIn(c.byTask, function (r) { return r.ACTION; }))); } : function () { goTask(x.label); }; });
   (c.offerWeeks || []).forEach(function (x) { x.go = function () { drill('Offer accepted in the week of ' + shortDate(x.label), rows.filter(function (r) { return weekOf_(r.OFFER_ACCEPTED) === x.label; })); }; });
   (c.managers || []).forEach(function (x) { x.go = !x.other && function () { setManager(x.label); }; });
   (c.branches || []).forEach(function (x) { x.go = x.other ? function () { drill('Other branches', rows.filter(notIn(c.branches, branchOf))); } : function () { drill('Branch: ' + x.label, rows.filter(function (r) { return branchOf(r) === x.label; })); }; });
+
+  if (on(['all', 'onboarding', 'exec'])) out += kpiCard(rows);
+  var teams = Object.keys(V.byTeam || {});
+  if (on(['all', 'onboarding', 'exec']) && teams.length > 1) {
+    var tl = teams.map(function (t) { return { label: t, count: V.byTeam[t], team: t, go: function () { drill('Waiting on: ' + t, allLate().filter(function (r) { return r.WHO_ACTS === t; })); } }; })
+      .sort(function (a, b) { return b.count - a.count; });
+    out += card('Who has to act', '<b>' + esc(tl[0].label) + '</b> holds ' + Math.round(tl[0].count / lateTotal * 100) + '% of the ' + fmt(lateTotal) + ' late tasks. Each colour is the same team in every chart.',
+      hbars(tl, 'late task', function (x) { return TEAM_COLOR[x.label] || ONE; }) + asTable(tl, 'Who acts', 'Late tasks'), false, lateTbl(byOver(allLate()), 'late_by_team'));
+  }
   if (lateTotal) {
     var over2w = c.aging.slice(3).reduce(function (s, x) { return s + x.count; }, 0);
-    out += card('How late are the late tasks?', '<b>' + plural(over2w, 'task') + '</b> of ' + fmt(lateTotal) + ' (' + Math.round(over2w / lateTotal * 100) + '%) are more than 2 weeks past their limit. These are the oldest and should be closed first.',
-      columns(c.aging, 'late task', function (l) { return l; }) + asTable(c.aging, 'Days past the limit', 'Late tasks'), false,
+    out += card('How late are the late ' + noun + 's?', '<b>' + plural(over2w, noun) + '</b> of ' + fmt(lateTotal) + ' (' + Math.round(over2w / lateTotal * 100) + '%) are more than 2 weeks past their limit. These are the oldest and should be closed first.',
+      columns(c.aging, noun, function (l) { return l; }) + asTable(c.aging, 'Days past the limit', 'Late tasks'), false,
       lateTbl(byOver(rows.map(function (r) { var d = n(r.DAYS_OVER), b = AGE_BUCKETS.filter(function (x) { return d >= x[0] && d <= x[1]; })[0]; return Object.assign({ LATE_BY: b ? b[2] : '' }, r); })), 'late_by_age', ['LATE_BY', 'Days past the limit']));
-    var teams = {}; c.byTask.forEach(function (x) { if (x.team) teams[x.team] = 1; });
-    var tk = Object.keys(teams), first = c.byTask[0];
-    out += card(mine ? (V.audience.viewing ? esc(firstName(V.audience.name)) + '’s late tasks by step' : 'Your late tasks by step') : 'Which steps are late', '<b>' + esc(first.label) + '</b> has the most late tasks: ' + fmt(first.count) + ' (' + Math.round(first.count / lateTotal * 100) + '% of all late tasks).',
+    var tk = {}; c.byTask.forEach(function (x) { if (x.team) tk[x.team] = 1; }); tk = Object.keys(tk);
+    var first = c.byTask[0];
+    out += card(mine ? (V.audience.viewing ? esc(firstName(V.audience.name)) + '’s late tasks by step' : 'Your late tasks by step') : P === 'recruiter' ? 'Which forms are late' : 'Which steps are late',
+      '<b>' + esc(first.label) + '</b> has the most: ' + fmt(first.count) + ' (' + Math.round(first.count / lateTotal * 100) + '%). Click a bar to open that step.',
       (tk.length > 1 ? '<div class="legend">' + tk.map(function (t) { return '<span><i style="background:' + (TEAM_COLOR[t] || ONE) + '"></i>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
-      hbars(c.byTask, 'late task', function (x) { return TEAM_COLOR[x.team] || ONE; }) + asTable(c.byTask, 'Step', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_step'));
-    if (c.offerWeeks.length) {
+      hbars(c.byTask, noun, function (x) { return TEAM_COLOR[x.team] || ONE; }) + asTable(c.byTask, 'Step', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_step'));
+    if (P === 'legal') {
+      var st = countBy_(rows, function (r) { return r.CRM_STATUS || '(blank)'; }, 6);
+      st.forEach(function (x) { x.go = !x.other && function () { drill('Legal tasks with status: ' + x.label, rows.filter(function (r) { return (r.CRM_STATUS || '(blank)') === x.label; })); }; });
+      var ins = rows.filter(function (r) { return /insufficien/i.test(r.CRM_STATUS); }).length;
+      out += card('Is it really waiting on legal?', (ins ? '<b>' + plural(ins, 'legal task') + '</b> (' + Math.round(ins / lateTotal * 100) + '%) say “Insufficiency”: legal flagged something missing, so these may be waiting on the new hire, not on legal.' : 'Status Phenom shows on each late legal task.'),
+        hbars(st, 'legal task') + asTable(st, 'Status in Phenom', 'Late legal tasks'), false, lateTbl(byOver(rows), 'legal_by_status', ['CRM_STATUS', 'Status in Phenom']));
+    }
+    if (c.offerWeeks.length && on(['all', 'recruiter', 'onboarding', 'exec'])) {
       var peak = c.offerWeeks.slice().sort(function (a, b) { return b.count - a.count; })[0];
       var people = c.offerWeeks.reduce(function (s, x) { return s + x.count; }, 0);
-      out += card('When these new hires accepted their offer', 'Each bar is one week, by the Monday it starts. <b>' + plural(people, 'new hire') + '</b> have a late task; the most (' + fmt(peak.count) + ') accepted in the week of ' + esc(shortDate(peak.label)) + '. Bars on the left have been waiting the longest.',
+      out += card('When these new hires accepted their offer', 'Each bar is one week, by the Monday it starts. <b>' + plural(people, 'new hire') + '</b> have a late ' + noun + '; the most (' + fmt(peak.count) + ') accepted in the week of ' + esc(shortDate(peak.label)) + '.',
         columns(c.offerWeeks, 'new hire', shortDate) + asTable(c.offerWeeks, 'Week of', 'New hires with a late task', shortDate), true,
         lateTbl(byOver(rows.map(function (r) { return Object.assign({ OFFER_WEEK: weekOf_(r.OFFER_ACCEPTED) }, r); })), 'late_by_offer_week', ['OFFER_WEEK', 'Offer week (Monday)']));
     }
-    if (!mine && c.managers.length > 1) {
+    if (!mine && c.managers.length > 1 && on(['all', 'hm', 'exec'])) {
       var mt = c.managers.filter(function (x) { return !x.other; }).reduce(function (s, x) { return s + x.count; }, 0), all = c.managers.reduce(function (s, x) { return s + x.count; }, 0);
-      out += card('Hiring managers with the most late tasks', 'The top ' + Math.min(10, c.managers.filter(function (x) { return !x.other; }).length) + ' hold <b>' + Math.round(mt / all * 100) + '%</b> of late hiring-manager tasks. Following up with them clears the most.',
+      out += card('Hiring managers with the most late tasks', 'The top ' + Math.min(10, c.managers.filter(function (x) { return !x.other; }).length) + ' hold <b>' + Math.round(mt / all * 100) + '%</b> of late hiring-manager tasks. Following up with them clears most of the backlog. Click a name to see only that manager.',
         hbars(c.managers.filter(function (x) { return !x.other; }), 'late task') + asTable(c.managers, 'Hiring manager', 'Late tasks'), false,
         lateTbl(byOver(rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; })), 'late_hiring_manager_tasks'));
     }
-    if (c.branches.length > 1) {
-      out += card('Late tasks by branch', '<b>' + esc(c.branches[0].label) + '</b> has the most: ' + fmt(c.branches[0].count) + '.',
-        hbars(c.branches, 'late task') + asTable(c.branches, 'Branch', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_branch'));
+    var noMail = rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager' && !String(r.HELD_BY_EMAIL || '').trim(); });
+    if (!mine && noMail.length && on(['all', 'hm', 'onboarding'])) {
+      var nm = countBy_(noMail, function (r) { return r.HELD_BY; }, 8);
+      nm.forEach(function (x) { x.go = function () { drill(x.other ? 'Hiring managers with no email' : 'No email: ' + x.label, x.other ? noMail.filter(notIn(nm, function (r) { return r.HELD_BY; })) : noMail.filter(function (r) { return r.HELD_BY === x.label; })); }; });
+      out += card('Hiring managers who cannot get their alert', '<b>' + plural(noMail.length, 'late task') + '</b> sit with ' + plural(Object.keys(noMail.reduce(function (o, r) { o[r.HELD_BY] = 1; return o; }, {})).length, 'hiring manager') + ' who have no email in Phenom, so their own alert cannot reach them. Adding the email to their user record fixes it.',
+        hbars(nm, 'late task', function () { return '#D9482B'; }) + asTable(nm, 'Hiring manager (no email)', 'Late tasks'), false, lateTbl(byOver(noMail), 'hiring_managers_no_email'));
     }
+    if (P === 'recruiter' && rows.some(function (r) { return r.RECRUITERS; })) {
+      var rc = countBy_(rows, function (r) { return r.RECRUITERS || '(no recruiter on the job)'; }, 10);
+      rc.forEach(function (x) { x.go = function () { drill(x.other ? 'Other recruiters' : 'Recruiter: ' + x.label, x.other ? rows.filter(notIn(rc, function (r) { return r.RECRUITERS || '(no recruiter on the job)'; })) : rows.filter(function (r) { return (r.RECRUITERS || '(no recruiter on the job)') === x.label; })); }; });
+      out += card('Late forms by recruiter', '<b>' + esc(rc[0].label) + '</b> has the most new hires to nudge: ' + plural(rc[0].count, 'late form') + '. Click a name to see only their list.',
+        hbars(rc, 'late form') + asTable(rc, 'Recruiters on the job', 'Late forms'), false, lateTbl(byOver(rows), 'late_forms_by_recruiter', ['RECRUITERS', 'Recruiters on the job']));
+    }
+    if (c.branches.length > 1) {
+      out += card('Late ' + noun + 's by branch', '<b>' + esc(c.branches[0].label) + '</b> has the most: ' + fmt(c.branches[0].count) + '.',
+        hbars(c.branches, noun) + asTable(c.branches, 'Branch', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_branch'));
+    }
+  } else if (PERSP_TEAM[P] && V.loaded.indexOf('alert1') >= 0) {
+    out += '<div class="card chart wide muted">No late ' + noun + 's in the files loaded. Load the all-teams alert (Alert 1) to see this view.</div>';
   }
-  var st = Object.keys(V.stuck || {});
-  if (st.length) {
-    var sl = st.map(function (p, i) { return { label: p.replace(/^\d\s/, ''), count: V.stuck[p].length, go: function () { goGroup(i); } }; });
-    out += card('Stuck outside tasks', 'New hires with no open task to chase. <b>' + plural(sl.reduce(function (s, x) { return s + x.count; }, 0), 'new hire') + '</b> in total.',
+  var wk = (V.rows && V.rows.weekly || []).filter(function (r) { return P !== 'hm' || r.WHO_ACTS === 'Hiring manager'; });
+  if (wk.length && on(['all', 'hm', 'exec', 'onboarding'])) {
+    var sb = lateShareBuckets(wk), live = sb.reduce(function (s, x) { return s + x.count; }, 0), half = sb[3].count + sb[4].count;
+    sb.forEach(function (x) { x.go = x.count && function () { goTab('managers'); }; });
+    out += card('How much of each person’s work is late', 'Each bar counts the people and teams holding open onboarding tasks, by the share of those tasks that are late. <b>' + fmt(half) + ' of ' + fmt(live) + '</b> have more than half of their tasks late; ' + fmt(sb[0].count) + ' have none late.',
+      columns(sb, 'person or team', function (l) { return l; }) + asTable(sb, '% of open tasks late', 'People and teams'), false,
+      { rows: wk.slice().sort(function (a, b) { return n(b.PCT_LATE) - n(a.PCT_LATE) || n(b.LATE_TASKS) - n(a.LATE_TASKS); }), name: 'late_share_by_person',
+        cols: ['HELD_BY', 'WHO_ACTS', 'OPEN_TASKS', 'LATE_TASKS', 'PCT_LATE', 'PEOPLE_WAITING', 'OLDEST_DAYS_OPEN', 'MOST_LATE_TASK', 'HELD_BY_EMAIL'].map(function (k) { return [k, colName(k)]; }),
+        filters: [['WHO_ACTS', 'Who acts']] });
+  }
+  var stk = Object.keys(V.stuck || {}).filter(function (p) { return P !== 'recruiter' || /never started/i.test(p); });
+  if (stk.length && on(['all', 'onboarding', 'exec', 'recruiter'])) {
+    var sl = stk.map(function (p) { return { label: p.replace(/^\d\s/, ''), count: V.stuck[p].length, go: function () { goGroup(Object.keys(V.stuck).indexOf(p)); } }; });
+    out += card(P === 'recruiter' ? 'Never started onboarding' : 'Stuck outside tasks', (P === 'recruiter' ? 'Accepted the offer, but onboarding never started. ' : 'New hires with no open task to chase. ') + '<b>' + plural(sl.reduce(function (s, x) { return s + x.count; }, 0), 'new hire') + '</b> in total.',
       hbars(sl, 'new hire') + asTable(sl, 'Problem', 'New hires'), false, {
-        rows: [].concat.apply([], st.map(function (p) { return V.stuck[p].map(function (r) { return Object.assign({ PROBLEM_: p.replace(/^\d\s/, '') }, r); }); })), name: 'stuck_outside_tasks',
+        rows: [].concat.apply([], stk.map(function (p) { return V.stuck[p].map(function (r) { return Object.assign({ PROBLEM_: p.replace(/^\d\s/, '') }, r); }); })), name: 'stuck_outside_tasks',
         cols: [['PROBLEM_', 'Problem'], ['CANDIDATE', 'New hire'], ['DAYS_STUCK', 'Days stuck'], ['LAST_STEP_DONE', 'Last step done'], ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['TRANSFER_TRIES', 'Tries'],
           ['BRANCH', 'Branch'], ['HIRING_MANAGERS', 'Hiring managers'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']],
         filters: [['PROBLEM_', 'Problem'], ['BRANCH', 'Branch']] });
   }
-  if ((V.cleanup || []).length) {
+  if ((V.cleanup || []).length && on(['all', 'onboarding', 'exec'])) {
     var g = {}; V.cleanup.forEach(function (r) { var k = String(r.GROUP_NAME).replace(/^[AB]\s/, ''); g[k] = (g[k] || 0) + 1; });
     var gl = Object.keys(g).map(function (k) { return { label: k, count: g[k], go: function () { goSearch('hired', k); } }; }).sort(function (a, b) { return b.count - a.count; });
-    out += card('Already hired in WinTeam', '<b>' + plural(V.cleanup.length, 'person') .replace('persons', 'people') + '</b> Phenom still shows as waiting. Closing them shrinks the backlog with no follow-up needed.',
+    out += card('Already hired in WinTeam', '<b>' + plural(V.cleanup.length, 'person').replace('persons', 'people') + '</b> Phenom still shows as waiting. Closing them shrinks the backlog with no follow-up needed.',
       hbars(gl, 'person') + asTable(gl, 'Found as', 'People'), false, {
         rows: V.cleanup.map(function (r) { return Object.assign({ FOUND_AS: String(r.GROUP_NAME).replace(/^[AB]\s/, '') }, r); }), name: 'already_hired',
         cols: [['FOUND_AS', 'Found as'], ['CANDIDATE', 'New hire'], ['EMPLOYEE_STATUS', 'Employee status'], ['EMPLOYEE_HIRE_DATE', 'Employee hire date'], ['EMPLOYEE_ID', 'Employee #'], ['OPEN_TASKS', 'Open tasks in Phenom'],
           ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['BRANCH', 'Branch'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'Email']],
         filters: [['FOUND_AS', 'Found as'], ['BRANCH', 'Branch']] });
   }
-  host.innerHTML = '<h2>Charts</h2><p class="muted">The same report, as pictures. <b>Click any bar to see the people behind it.</b> Hover for the number. <b>Switch any chart to Table</b> to see its rows, then filter, search or download them.</p><div class="charts">' +
+  out += builderCard() + guideCard();
+  var pi = PERSPECTIVES.filter(function (x) { return x[0] === P; })[0];
+  host.innerHTML = '<h2>Charts</h2><div class="persp" role="group" aria-label="See the charts as">' +
+    PERSPECTIVES.map(function (x) { return '<button type="button" data-persp="' + x[0] + '" aria-pressed="' + (x[0] === P) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
+    '<div class="persp-say"><b>' + esc(pi[1]) + ' view.</b> ' + esc(pi[2]) + '</div>' +
+    '<p class="muted"><b>Click any bar to see the people behind it.</b> Hover for the number. <b>Switch any chart to Table</b> to see its rows, then filter, search or download them. Build your own chart at the bottom.</p><div class="charts">' +
     (out || '<div class="card muted">No charts for this file.</div>') + '</div>';
+}
+
+function kpiCard(rows) {
+  var people = {}; rows.forEach(function (r) { people[r.CANDIDATE_ID] = 1; });
+  var mgrs = {}; rows.forEach(function (r) { if (r.WHO_ACTS === 'Hiring manager') mgrs[r.HELD_BY] = 1; });
+  var old = rows.filter(function (r) { return n(r.DAYS_OVER) > 14; }).length;
+  var k = [];
+  if (V.loaded.indexOf('alert1') >= 0) k.push([rows.length, 'Late tasks'], [Object.keys(people).length, 'New hires waiting'],
+    [rows.length ? Math.round(old / rows.length * 100) + '%' : '0%', 'More than 2 weeks late'], [Object.keys(mgrs).length, 'Hiring managers with late tasks']);
+  if (V.tiles.stuck != null) k.push([V.tiles.stuck, 'Stuck outside tasks']);
+  if (V.tiles.alreadyHired != null) k.push([V.tiles.alreadyHired, 'Already in WinTeam']);
+  if (!k.length) return '';
+  return '<div class="card chart wide"><h3>The headline</h3><p class="take">Where onboarding stands in the report' + (V.loaded.length > 1 ? 's' : '') + ' you loaded.</p><div class="kpis">' +
+    k.map(function (x) { return '<div class="kpi"><b>' + (typeof x[0] === 'number' ? fmt(x[0]) : esc(x[0])) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div></div>';
+}
+
+/* ---------- build your own chart: any loaded report, any column ---------- */
+var CB = null;
+function cbDefaults(rep) {
+  var d = { alert1: ['ACTION', 'rows', 'WHO_ACTS'], alert5: ['PROBLEM', 'rows', ''], weekly: ['MOST_LATE_TASK', 'sum:LATE_TASKS', ''], cleanup: ['GROUP_NAME', 'rows', ''] }[rep];
+  return { rep: rep, by: d[0], measure: d[1], split: d[2], chart: 'bars', top: 10 };
+}
+function cbRows(rep) { return rep === 'alert1' ? persRows() : (V.rows && V.rows[rep]) || []; }
+function cbMeasures(rep, kinds) {
+  var o = [['rows', { alert1: 'Late tasks', alert5: 'New hires stuck', weekly: 'People and teams', cleanup: 'New hires' }[rep] + ' (count)']];
+  if (rep !== 'weekly' && kinds.CANDIDATE_ID) o.push(['people', 'New hires (each counted once)']);
+  Object.keys(kinds).filter(function (k) { return kinds[k] === 'number'; }).forEach(function (k) {
+    var l = colName(k).toLowerCase();
+    o.push(['avg:' + k, 'Average ' + l], ['max:' + k, 'Highest ' + l], ['sum:' + k, 'Total ' + l]);
+  });
+  return o;
+}
+function builderCard() {
+  var reps = V.loaded.filter(function (k) { return cbRows(k).length; });
+  if (!reps.length) return '';
+  if (!CB || reps.indexOf(CB.rep) < 0) CB = cbDefaults(reps[0]);
+  var rows = cbRows(CB.rep), kinds = columnKinds(rows), cols = Object.keys(kinds);
+  var groupable = cols.filter(function (k) { return kinds[k] === 'text' || kinds[k] === 'date'; });
+  var splittable = cols.filter(function (k) { return kinds[k] === 'text' && k !== CB.by; });
+  var measures = cbMeasures(CB.rep, kinds);
+  if (groupable.indexOf(CB.by) < 0) CB.by = groupable[0];
+  if (!measures.some(function (m) { return m[0] === CB.measure; })) CB.measure = 'rows';
+  if (splittable.indexOf(CB.split) < 0) CB.split = '';
+  var additive = /^(rows|sum)/.test(CB.measure), counts = CB.measure === 'rows';
+  if (CB.chart === 'share' && !additive) CB.chart = 'bars';
+  var opt = function (list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + (o[2] ? ' title="' + esc(o[2]) + '"' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+  var colOpt = function (k) { return [k, colName(k) + (kinds[k] === 'date' ? ' (by week)' : ''), anyHelp(k)]; };
+  var ctl = '<div class="ctl">' +
+    '<label>Report<select data-cb="rep">' + opt(reps.map(function (k) { return [k, REPORT_NAME[k]]; }), CB.rep) + '</select></label>' +
+    '<label>Group by<select data-cb="by">' + opt(groupable.map(colOpt), CB.by) + '</select></label>' +
+    '<label>Measure<select data-cb="measure">' + opt(measures, CB.measure) + '</select></label>' +
+    '<label>Split each bar by<select data-cb="split"' + (counts ? '' : ' disabled title="Splitting works with Number of rows"') + '>' + opt([['', 'No split']].concat(splittable.map(colOpt)), counts ? CB.split : '') + '</select></label>' +
+    '<label>Chart<select data-cb="chart">' + opt([['bars', 'Bars'], ['columns', 'Columns']].concat(additive ? [['share', 'Share of the total']] : []).concat([['table', 'Table']]), CB.chart) + '</select></label>' +
+    '<label>Show<select data-cb="top">' + opt([['10', 'Top 10'], ['20', 'Top 20'], ['0', 'All']], String(CB.top)) + '</select></label></div>';
+  var agg = aggregate(rows, { by: CB.by, measure: CB.measure, split: counts ? CB.split : '', top: CB.chart === 'share' ? 4 : CB.top }, kinds);
+  var mName = measures.filter(function (m) { return m[0] === CB.measure; })[0][1];
+  var unit = counts ? REPORT_UNIT[CB.rep] : CB.measure === 'people' ? 'new hire' : '';
+  var list = agg.items.map(function (x) { return { label: x.label, count: x.value, other: x.other, parts: x.parts, go: function () { cbShow(x); } }; });
+  var xl = agg.dated ? shortDate : function (l) { return l; };
+  var total = list.reduce(function (s, x) { return s + x.count; }, 0);
+  var top = list.filter(function (x) { return !x.other; }).slice().sort(function (a, b) { return b.count - a.count; })[0];
+  var take = !top ? 'No rows.' : agg.dated ? 'Peak: the week of <b>' + esc(shortDate(top.label)) + '</b>, ' + fmt(top.count) + '.'
+    : '<b>' + esc(top.label) + '</b> is highest: ' + fmt(top.count) + (additive && total ? ' (' + Math.round(top.count / total * 100) + '% of ' + fmt(total) + ')' : '') + '.';
+  var body;
+  if (CB.chart === 'table' || !list.length) body = plainTable(list, colName(CB.by), mName, xl);
+  else if (CB.chart === 'share') body = shareBar(list, unit);
+  else if (CB.chart === 'columns') body = columns(list, unit || 'value', xl);
+  else if (agg.splits) body = stackBars(list, agg.splits, splitColor(agg.splits, CB.split), unit);
+  else body = hbars(list.map(function (x) { return Object.assign({}, x, { label: xl(x.label) }); }), unit || 'value');
+  return '<div class="card chart wide builder" id="cbCard"><h3>Build your own chart</h3><p class="take">Pick a report, what to group by and what to measure. ' +
+    (CB.rep === 'alert1' && PERSP_TEAM[PERSP] ? 'Uses the ' + esc(PERSPECTIVES.filter(function (x) { return x[0] === PERSP; })[0][1].toLowerCase()) + ' rows. ' : '') +
+    'Hover a column name in the lists to see what it means. Click a bar to see its rows.</p>' + ctl +
+    '<p class="take"><b>' + esc(mName) + '</b> by ' + esc(colName(CB.by).toLowerCase()) + (counts && CB.split ? ', split by ' + esc(colName(CB.split).toLowerCase()) : '') + '. ' + take + '</p>' +
+    body + (CB.chart === 'table' ? '' : asTable(list, colName(CB.by), mName, xl)) + '<div id="cbRows"></div></div>';
+}
+document.addEventListener('change', function (e) {
+  var s = e.target.closest && e.target.closest('[data-cb]');
+  if (!s) return;
+  var k = s.getAttribute('data-cb');
+  if (k === 'rep') CB = cbDefaults(s.value); else CB[k] = k === 'top' ? +s.value : s.value;
+  var c = document.getElementById('cbCard');
+  c.outerHTML = builderCard();
+  var f = document.querySelector('#cbCard [data-cb="' + k + '"]'); if (f) f.focus();
+});
+function cbShow(x) {
+  var host = document.getElementById('cbRows'), rows = x.rows;
+  host.innerHTML = '<h3 style="margin-top:18px">' + esc(colName(CB.by)) + ': ' + esc(CB.by && cbDateLabel(x.label)) + ' · ' + plural(rows.length, 'row') + '</h3>';
+  var cols = CB.rep === 'alert1' ? lateCols() : Object.keys(rows[0] || {}).map(function (k) { return [k, colName(k)]; });
+  table(host, CB.rep === 'alert1' ? byOver(rows) : rows, cols, 'chart_' + String(x.label).replace(/\W+/g, '_').slice(0, 40), CB.rep === 'alert1' ? lateCell : null,
+    cols.filter(function (c) { return FILE_FILTERS.indexOf(c[0]) >= 0; }));
+  host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function cbDateLabel(l) { return /^\d{4}-\d{2}-\d{2}$/.test(l) ? 'week of ' + shortDate(l) : l; }
+function splitColor(splits, col) {
+  return function (s) {
+    if (s === 'Other') return OTHER;
+    if (col === 'WHO_ACTS' && TEAM_COLOR[s]) return TEAM_COLOR[s];
+    return SERIES[splits.indexOf(s)] || OTHER;
+  };
+}
+function stackBars(list, splits, colorOf, unit) {
+  var top = Math.max.apply(null, list.map(function (x) { return x.count; }).concat([1]));
+  return '<div class="legend">' + splits.map(function (s) { return '<span><i style="background:' + colorOf(s) + '"></i>' + esc(s) + '</span>'; }).join('') + '</div>' +
+    list.map(function (x) {
+      var segs = splits.filter(function (s) { return x.parts[s]; }).map(function (s) {
+        return '<i style="width:' + (x.parts[s] / x.count * 100).toFixed(2) + '%;background:' + colorOf(s) + '" data-tip="' + esc(x.label + ' · ' + s + ': ' + plural(x.parts[s], unit) + ' · click to see them') + '"></i>';
+      }).join('');
+      return '<div class="hb"' + goAttr(x.go) + ' data-tip="' + esc(x.label + ': ' + plural(x.count, unit)) + '"><span class="lab">' + esc(x.label) + '</span>' +
+        '<span class="tr"><span class="stack" style="width:calc((100% - 44px) * ' + (x.count / top).toFixed(4) + ')">' + segs + '</span><b>' + fmt(x.count) + '</b></span></div>';
+    }).join('');
+}
+function shareBar(list, unit) {
+  var total = list.reduce(function (s, x) { return s + x.count; }, 0) || 1;
+  var col = function (x, i) { return x.other ? OTHER : SERIES[i] || OTHER; };
+  return '<div class="share">' + list.map(function (x, i) {
+    return '<i' + goAttr(x.go) + ' style="width:' + (x.count / total * 100).toFixed(2) + '%;background:' + col(x, i) + '" data-tip="' + esc(x.label + ': ' + fmt(x.count) + ' (' + Math.round(x.count / total * 100) + '%) · click to see them') + '"></i>';
+  }).join('') + '</div><div class="share-l">' + list.map(function (x, i) {
+    return '<div' + goAttr(x.go) + '><i style="background:' + col(x, i) + '"></i><span>' + esc(x.label) + '</span><span class="num">' + fmt(x.count) + '</span><span class="num muted">' + Math.round(x.count / total * 100) + '%</span></div>';
+  }).join('') + '</div>';
+}
+function plainTable(list, a, b, xl) {
+  return '<table class="plain"><thead><tr><th>' + esc(a) + '</th><th class="num">' + esc(b) + '</th></tr></thead><tbody>' +
+    list.map(function (x) { return '<tr' + goAttr(x.go) + '><td>' + esc(xl(x.label)) + '</td><td class="num">' + fmt(x.count) + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+
+/* ---------- column guide: what every column means, and how to chart it ---------- */
+function guideCard() {
+  var reps = V.loaded.filter(function (k) { return V.rows && (V.rows[k] || []).length; });
+  if (!reps.length) return '';
+  var USE = { text: 'Group or split a chart by it', date: 'Trend by week', number: 'Measure it: average, highest, total', id: 'Look-up only, not charted' };
+  return '<div class="card chart wide guide"><h3>Column guide</h3><p class="take">Every column in the files you loaded: its plain name, what it tells you, and how you can chart it above.</p>' +
+    reps.map(function (k) {
+      var kinds = columnKinds(V.rows[k]);
+      return '<details class="colhelp"><summary>' + esc(REPORT_NAME[k]) + ' (' + Object.keys(kinds).length + ' columns)</summary><p class="sm" style="margin-top:8px">' + esc(ROW_MEANS[k] || '') + '</p>' +
+        '<table class="plain"><thead><tr><th>Column in the file</th><th>Shown as</th><th>What it tells you</th><th>Use it in a chart</th></tr></thead><tbody>' +
+        Object.keys(kinds).map(function (c) { return '<tr><td><code>' + esc(c) + '</code></td><td>' + esc(colName(c)) + '</td><td>' + esc(colHelp(k, c)) + '</td><td>' + esc(USE[kinds[c]]) + '</td></tr>'; }).join('') +
+        '</tbody></table></details>';
+    }).join('') + '</div>';
 }
 var tip = document.getElementById('tip');
 document.addEventListener('mouseover', function (e) {
