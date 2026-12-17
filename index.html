@@ -119,7 +119,7 @@ details.task .say{background:var(--lilac-50);border-radius:12px;padding:12px 16p
 /* charts */
 .charts{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
 .w-full,.chart.as-table{grid-column:span 12}.w-half{grid-column:span 6}.w-third{grid-column:span 4}.w-quarter{grid-column:span 3}
-.tile{display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}.tile b.big{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums;margin:8px 0 4px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}.tile b.big{font-size:34px;line-height:1.1;margin:8px 0 4px}
 .tile .sm{color:var(--fg-3)}.tile:hover,.tile:focus-visible{border-color:var(--lilac-300)}
 .dv{margin:4px 0 12px}
 @media (max-width:1100px){.w-quarter{grid-column:span 6}.w-third{grid-column:span 6}}
@@ -145,7 +145,7 @@ details.colhelp td{padding:6px 12px}
 .cols{display:flex;align-items:flex-end;gap:2px;height:200px;border-bottom:1px solid var(--border-2);padding-top:22px}
 .cols .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
 .cols .c i{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;min-height:2px}
-.cols .c b{font-size:12px;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.cols .c b{font-size:12px;margin-bottom:4px}
 .cols-x{display:flex;gap:2px;font-size:11px;color:var(--fg-3);margin-top:6px}.cols-x span{flex:1;text-align:center;min-width:0;line-height:1.2}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--fg-2);margin:0 0 10px}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .chart details{margin-top:12px;font-size:13px}.chart details summary{cursor:pointer;color:var(--lilac-300);font-weight:500}
@@ -168,6 +168,15 @@ table.plain td.num,table.plain th.num{text-align:right;font-variant-numeric:tabu
 footer{padding:28px 0 48px;color:var(--fg-3);font-size:13px;border-top:1px solid var(--border-2)}
 @media (max-width:860px){.tiles{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
 @media (max-width:560px){.wrap{padding:0 16px}.tiles{grid-template-columns:1fr}.tools input{min-width:0;width:100%;max-width:none}details.task summary{grid-template-columns:1fr}details.task summary .big{text-align:left}}
+
+/* design review Dec 17 */
+.selbar[hidden]{display:none}
+table.grid td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+svg.chev{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-1px}svg.chev.up{transform:rotate(180deg)}.fbtn{display:inline-grid;place-items:center}.arr svg.chev{margin-left:4px;color:var(--lilac-300)}
+.chart details>summary,details.colhelp>summary{list-style:none}.chart details>summary::-webkit-details-marker,details.colhelp>summary::-webkit-details-marker{display:none}
+.chart details>summary::before,details.colhelp>summary::before{content:'';display:inline-block;width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin:0 9px 1px 2px;border-radius:1px;transition:transform .16s}
+.chart details[open]>summary::before,details.colhelp[open]>summary::before{transform:rotate(45deg)}
+@media (max-width:640px){header svg.path{right:-420px;top:-250px;opacity:.5}}
 </style>
 </head>
 <body>
@@ -691,7 +700,7 @@ function table(host, rows, cols, fileName, cellFn) {  // a 6th argument (old per
   var head = '<th class="rn" data-corner title="Select everything">#</th>' + cols.map(function (c, i) {
     var help = c[2] || anyHelp(c[0]);
     return '<th data-col="' + i + '" aria-sort="none"><div class="th-h"><span class="th-l' + (help ? ' hint' : '') + '" title="' + esc((help ? help + ' · ' : '') + 'Click to select the column') + '">' + esc(c[1]) + '<span class="arr"></span></span>' +
-      '<button type="button" class="fbtn" data-popbtn data-fi="' + i + '" aria-label="Sort and filter ' + esc(c[1]) + '" title="Sort and filter">▾</button></div><span class="rz" title="Drag to resize" aria-hidden="true"></span></th>';
+      '<button type="button" class="fbtn" data-popbtn data-fi="' + i + '" aria-label="Sort and filter ' + esc(c[1]) + '" title="Sort and filter"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div><span class="rz" title="Drag to resize" aria-hidden="true"></span></th>';
   }).join('');
   host.insertAdjacentHTML('beforeend',
     '<div class="tools"><input type="search" id="' + id + 'q" placeholder="Search name, email, branch, manager…" aria-label="Search this list">' +
@@ -715,7 +724,7 @@ function table(host, rows, cols, fileName, cellFn) {  // a 6th argument (old per
     view = rows.filter(function (r) { return passes(r, -1); });
     var on = $('q').value.trim() || F.some(function (f) { return f.vals || f.cond; });
     tbl.querySelectorAll('.fbtn').forEach(function (b, i) { b.classList.toggle('on', !!(F[i].vals || F[i].cond)); });
-    body.innerHTML = view.map(function (r, ri) { return '<tr data-r="' + ri + '"><td class="rn">' + (ri + 1) + '</td>' + cols.map(function (c, ci) { return '<td data-c="' + ci + '">' + (cellFn && cellFn(c[0], r) || esc(r[c[0]])) + '</td>'; }).join('') + '</tr>'; }).join('') ||
+    body.innerHTML = view.map(function (r, ri) { return '<tr data-r="' + ri + '"><td class="rn">' + (ri + 1) + '</td>' + cols.map(function (c, ci) { return '<td data-c="' + ci + '" title="' + esc(r[c[0]] == null ? '' : r[c[0]]) + '">' + (cellFn && cellFn(c[0], r) || esc(r[c[0]])) + '</td>'; }).join('') + '</tr>'; }).join('') ||
       '<tr><td class="rn"></td><td colspan="' + cols.length + '" class="muted">Nobody here.</td></tr>';
     $('c').textContent = on ? view.length + ' of ' + rows.length + ' shown' : rows.length + ' rows';
     setSel(null);
@@ -726,7 +735,7 @@ function table(host, rows, cols, fileName, cellFn) {  // a 6th argument (old per
     rows = rows.slice().sort(function (a, b) { var x = a[k], y = b[k], nx = parseFloat(x), ny = parseFloat(y);
       if (num[i] && !isNaN(nx) && !isNaN(ny)) return (nx - ny) * dir;
       return String(x == null ? '' : x).localeCompare(String(y == null ? '' : y)) * dir; });
-    tbl.querySelectorAll('thead th[data-col]').forEach(function (th, j) { th.setAttribute('aria-sort', j === i ? (d > 0 ? 'ascending' : 'descending') : 'none'); th.querySelector('.arr').textContent = j === i ? (d > 0 ? ' ▲' : ' ▼') : ''; });
+    tbl.querySelectorAll('thead th[data-col]').forEach(function (th, j) { th.setAttribute('aria-sort', j === i ? (d > 0 ? 'ascending' : 'descending') : 'none'); th.querySelector('.arr').innerHTML = j === i ? '<svg class="chev' + (d > 0 ? ' up' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' : ''; });
     draw();
   }
   /* selection: one rectangle {r0, r1, c0, c1} over the rows and columns on screen */
@@ -904,7 +913,7 @@ function renderToday() {
       return '<li><b>' + esc(x.task) + '</b> ' + pill(x.whoActs) + '<br><span class="muted">Normally ' + esc(x.normalDays) + ' days. <b>' + x.late + '</b> are past ' + esc(x.limitDays) + ' days (' + x.people + ' new hires), the oldest by ' + x.oldestDaysOver + ' days. ' + esc(sayFor(x.whoActs)) + '</span></li>';
     }).join('') + '</ol><p style="margin-top:12px"><button class="btn ghost" type="button" onclick="goTab(\'tasks\')">See every task and who to call</button></p></div>' +
     '<div class="card"><h3>Who has the late tasks</h3><p class="muted">Late tasks by the team that has to act.</p>' +
-    teams.map(function (k) { return '<div class="bar"><span>' + esc(k) + '</span><span class="bt"><i style="width:' + (V.byTeam[k] / top * 100).toFixed(1) + '%"></i></span><b>' + V.byTeam[k] + '</b></div>'; }).join('') +
+    teams.map(function (k) { return '<div class="bar"><span>' + esc(k) + '</span><span class="bt"><i style="width:' + (V.byTeam[k] / top * 100).toFixed(1) + '%;background:' + (TEAM_COLOR[k] || '#B6B9C4') + '"></i></span><b>' + V.byTeam[k] + '</b></div>'; }).join('') +
     '<p class="sm" style="margin-top:14px">A task is late when it has been open longer than the time it normally takes (average of the last 120 days) plus 1 day.</p>' + alsoNeeds() + '</div></div>';
 }
 function alsoNeeds() {  // stuck + already hired, so nothing outside tasks is missed
