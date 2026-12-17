@@ -116,9 +116,14 @@ details.task .say{background:var(--lilac-50);border-radius:12px;padding:12px 16p
 .group{margin-top:26px}
 
 /* charts */
-.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.charts{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.w-full,.chart.as-table{grid-column:span 12}.w-half{grid-column:span 6}.w-third{grid-column:span 4}.w-quarter{grid-column:span 3}
+.tile{display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}.tile b.big{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums;margin:8px 0 4px}
+.tile .sm{color:var(--fg-3)}.tile:hover,.tile:focus-visible{border-color:var(--lilac-300)}
+.dv{margin:4px 0 12px}
+@media (max-width:1100px){.w-quarter{grid-column:span 6}.w-third{grid-column:span 6}}
+@media (max-width:860px){.charts>.chart{grid-column:span 12}}
 .chart h3{margin-bottom:2px}.chart .take{font-size:15px;margin:6px 0 14px}
-.chart.wide,.chart.as-table{grid-column:1/-1}
 .pill.p-ok{background:#e3f4ec;color:#1b6b46}
 th.hint{text-decoration:underline dotted;text-underline-offset:3px;cursor:help}
 .rowmeans{font-size:14px;margin:4px 0 8px}
@@ -153,28 +158,14 @@ details.colhelp td{padding:6px 12px}
 .persp{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .persp button{font:inherit;font-size:14px;font-weight:500;padding:8px 16px;border-radius:999px;border:1px solid var(--lilac-300);background:var(--bg-1);color:var(--lilac-300);cursor:pointer}
 .persp button[aria-pressed=true]{background:var(--lilac-300);color:#fff}
-.persp button:focus-visible,.builder select:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}
+.persp button:focus-visible{outline:3px solid var(--lilac-100);outline-offset:2px}
 .persp-say{background:var(--lilac-50);border-radius:12px;padding:12px 16px;margin:8px 0 18px;font-size:15px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.kpi{background:var(--bg-2);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px}
-.kpi b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--fg-3)}
-.builder .ctl{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 14px}
-.builder label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500;color:var(--fg-3)}
-.builder select{padding:8px 10px;border:1px solid var(--border-1);border-radius:10px;background:var(--bg-1);font:inherit;font-size:14px;max-width:240px}
-.builder select:disabled{opacity:.5}
-.hb .tr .stack{display:flex;gap:2px;flex:none;min-width:3px}
-.hb .tr .stack i{height:14px;border-radius:0;min-width:2px}.hb .tr .stack i:last-child{border-radius:0 4px 4px 0}
-.share{display:flex;gap:2px;height:28px;margin:6px 0 12px}.share i{display:block;height:100%;min-width:3px}
-.share i:first-child{border-radius:4px 0 0 4px}.share i:last-child{border-radius:0 4px 4px 0}
-.share-l{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 12px;font-size:14px;align-items:center}
-.share-l>div{display:contents}.share-l i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.share-l .num{text-align:right;font-variant-numeric:tabular-nums}
 table.plain{border-collapse:collapse;width:100%;font-size:14px}table.plain th,table.plain td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--border-2)}
 table.plain td.num,table.plain th.num{text-align:right;font-variant-numeric:tabular-nums}
 .guide h3{margin:18px 0 4px}
 #tip{position:fixed;pointer-events:none;background:var(--fg-1);color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;z-index:10;max-width:280px;display:none}
 footer{padding:28px 0 48px;color:var(--fg-3);font-size:13px;border-top:1px solid var(--border-2)}
-@media (max-width:860px){.tiles{grid-template-columns:1fr 1fr}.grid2,.charts{grid-template-columns:1fr}}
+@media (max-width:860px){.tiles{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
 @media (max-width:560px){.wrap{padding:0 16px}.tiles{grid-template-columns:1fr}.tools input{min-width:0;width:100%;max-width:none}details.task summary{grid-template-columns:1fr}details.task summary .big{text-align:left}}
 </style>
 </head>
@@ -213,7 +204,7 @@ footer{padding:28px 0 48px;color:var(--fg-3);font-size:13px;border-top:1px solid
       <div class="pick hidden" id="pick"><label for="mgrSel">Hiring manager</label><select id="mgrSel"></select></div>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="today" aria-selected="true">Today</button>
-        <button role="tab" data-tab="charts" aria-selected="false">Charts</button>
+        <button role="tab" data-tab="charts" aria-selected="false">Dashboard</button>
         <button role="tab" data-tab="tasks" aria-selected="false">By task</button>
         <button role="tab" data-tab="managers" aria-selected="false">By hiring manager</button>
         <button role="tab" data-tab="stuck" aria-selected="false">Stuck outside tasks</button>
@@ -548,6 +539,7 @@ function viewFromFiles(files, nowMs, holder) {
 }
 
 if (typeof module !== 'undefined') module.exports = { parseReportCsv: parseReportCsv, findCsvLink: findCsvLink, buildView: buildView, detectReport: detectReport, audienceOf: audienceOf, managersFromTasks: managersFromTasks, viewFromFiles: viewFromFiles, chartsFrom: chartsFrom, columnKinds: columnKinds, aggregate: aggregate, lateShareBuckets: lateShareBuckets };
+
 </script>
 
 <script>
@@ -582,7 +574,7 @@ function addFiles(list) {
       err.textContent = (read.length === 1 ? 'This file is' : 'These files are') + ' not one of the onboarding alert reports. Open the Phenom alert email and download its attached report.';
       return;
     }
-    FILES = all; V = BASE = v; MGR = ''; PERSP = null; CB = null; show(true); renderAll();
+    FILES = all; V = BASE = v; MGR = ''; PERSP = null; show(true); renderAll();
   }).catch(function (e) { err.textContent = 'Could not open the file: ' + e.message; });
 }
 
@@ -594,7 +586,7 @@ var drop = document.getElementById('drop');
 ['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
 ['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('over'); }); });
 document.addEventListener('drop', function (e) { addFiles(e.dataTransfer && e.dataTransfer.files); });
-document.getElementById('logoutBtn').onclick = function () { FILES = []; V = BASE = null; MGR = ''; PERSP = null; CB = null; show(false); };
+document.getElementById('logoutBtn').onclick = function () { FILES = []; V = BASE = null; MGR = ''; PERSP = null; show(false); };
 
 function show(app) {
   document.getElementById('loginView').classList.toggle('hidden', app);
@@ -962,17 +954,38 @@ function goGroup(idx) {
 function drill(title, rows) {
   var host = document.getElementById('tab-charts');
   var mine = V.audience && V.audience.kind === 'manager';
-  var cols = lateCols();
-  rows = rows.slice().sort(function (a, b) { return n(b.DAYS_OVER) - n(a.DAYS_OVER); });
-  host.innerHTML = '<div class="drill"><button class="btn ghost back" type="button" id="drillBack">← Back to charts</button><h2>' + esc(title) + '</h2><p class="muted">' + plural(rows.length, 'late task') + ' for ' + plural(Object.keys(rows.reduce(function (o, r) { o[r.CANDIDATE_ID] = 1; return o; }, {})).length, 'new hire') + ', most late first. Search or download below.</p><div id="drillT"></div></div>';
-  document.getElementById('drillBack').onclick = function () { renderCharts(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  table(document.getElementById('drillT'), rows, cols, 'late_' + title.replace(/\W+/g, '_').slice(0, 40), function (k, r) {
-    if (k === 'WHO_ACTS') return pill(r.WHO_ACTS);
-    if (k === 'HELD_BY_EMAIL') return mail(r.HELD_BY_EMAIL, 'Onboarding follow-up: ' + r.CANDIDATE + ' - ' + r.ACTION);
-    if (k === 'CANDIDATE_EMAIL') return mail(r.CANDIDATE_EMAIL, 'Your Sunstates onboarding: ' + r.ACTION);
-    if (k === 'DAYS_OVER') return '<span class="pill p-late">' + esc(r.DAYS_OVER) + '</span>';
-    return null;
+  rows = byOver(rows);
+  var by = {}, people = [];
+  rows.forEach(function (r) {  // rows are worst first, so people come out worst first
+    var k = r.CANDIDATE_ID || r.CANDIDATE, p = by[k];
+    if (!p) people.push(p = by[k] = { CANDIDATE: r.CANDIDATE, WORST: n(r.DAYS_OVER), LATE_STEPS: 0, STEPS: [], WAITING_ON: [], BRANCH: r.BRANCH, JOB_TITLE: r.JOB_TITLE,
+      OFFER_ACCEPTED: r.OFFER_ACCEPTED, DAYS_SINCE_OFFER: r.DAYS_SINCE_OFFER, CANDIDATE_EMAIL: r.CANDIDATE_EMAIL, CANDIDATE_ID: r.CANDIDATE_ID, FIRST_STEP: r.ACTION });
+    p.LATE_STEPS++;
+    if (p.STEPS.indexOf(r.ACTION) < 0) p.STEPS.push(r.ACTION);
+    if (r.HELD_BY && p.WAITING_ON.indexOf(r.HELD_BY) < 0) p.WAITING_ON.push(r.HELD_BY);
   });
+  people.forEach(function (p) { p.STEPS = p.STEPS.join(', '); p.WAITING_ON = p.WAITING_ON.join(', '); });
+  var pcols = [['CANDIDATE', 'New hire'], ['WORST', 'Most days late', 'Days past the limit on this person’s oldest late step.'], ['LATE_STEPS', 'Late steps'],
+    ['STEPS', 'Which steps']].concat(mine ? [] : [['WAITING_ON', 'Waiting on', 'Who holds the late steps.']]).concat([['BRANCH', 'Branch'], ['JOB_TITLE', 'Job title'],
+    ['OFFER_ACCEPTED', 'Offer accepted'], ['DAYS_SINCE_OFFER', 'Days since offer'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']]);
+  host.innerHTML = '<div class="drill"><button class="btn ghost back" type="button" id="drillBack">← Back to the dashboard</button><h2>' + esc(title) + '</h2>' +
+    '<p class="muted"><b>' + plural(people.length, 'new hire') + '</b> with ' + plural(rows.length, 'late step') + ', most late first. Search, filter or download below.</p>' +
+    '<div class="seg dv" role="group" aria-label="List"><button type="button" aria-pressed="true" data-dv="people">By new hire (' + fmt(people.length) + ')</button>' +
+    '<button type="button" aria-pressed="false" data-dv="tasks">Every late step (' + fmt(rows.length) + ')</button></div><div id="drillT"></div></div>';
+  document.getElementById('drillBack').onclick = function () { renderCharts(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  var name = title.replace(/\W+/g, '_').slice(0, 40), t = document.getElementById('drillT');
+  var draw = function (all) {
+    host.querySelectorAll('[data-dv]').forEach(function (x) { x.setAttribute('aria-pressed', String((x.getAttribute('data-dv') === 'tasks') === all)); });
+    t.innerHTML = '';
+    if (all) { var lt = lateTbl(rows, 'late_' + name); table(t, lt.rows, lt.cols, lt.name, lt.cellFn, lt.filters); return; }
+    table(t, people, pcols, 'new_hires_' + name, function (k, r) {
+      if (k === 'WORST') return '<span class="pill p-late">' + esc(r.WORST) + '</span>';
+      if (k === 'CANDIDATE_EMAIL') return mail(r.CANDIDATE_EMAIL, 'Your Sunstates onboarding: ' + r.FIRST_STEP);
+      return null;
+    }, [['BRANCH', 'Branch']].concat(mine ? [] : [['WAITING_ON', 'Waiting on']]));
+  };
+  host.querySelectorAll('[data-dv]').forEach(function (x) { x.onclick = function () { draw(x.getAttribute('data-dv') === 'tasks'); }; });
+  draw(false);
   host.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function byOver(rows) { return rows.slice().sort(function (a, b) { return n(b.DAYS_OVER) - n(a.DAYS_OVER); }); }
@@ -998,10 +1011,11 @@ function asTable(list, a, b, xLabel) {
     list.map(function (x) { return '<tr><td>' + esc(xLabel ? xLabel(x.label) : x.label) + '</td><td>' + fmt(x.count) + '</td></tr>'; }).join('') + '</tbody></table></details>';
 }
 var TBL = [];  // table view behind each chart: {rows, cols, name, cellFn, filters}, drawn on first open
-function card(title, take, body, wide, tbl) {
+function card(title, take, body, size, tbl) {
+  size = size === true ? 'full' : size || 'half';
   var sw = tbl ? '<div class="seg" role="group" aria-label="View"><button type="button" aria-pressed="true" data-view="chart">Chart</button>' +
     '<button type="button" aria-pressed="false" data-view="table" data-tbl="' + (TBL.push(tbl) - 1) + '">Table</button></div>' : '';
-  return '<div class="card chart' + (wide ? ' wide' : '') + '"><div class="ch-head"><h3>' + title + '</h3>' + sw + '</div><p class="take">' + take + '</p>' +
+  return '<!--blk--><div class="card chart w-' + size + '"><div class="ch-head"><h3>' + title + '</h3>' + sw + '</div><p class="take">' + take + '</p>' +
     '<div class="v-chart">' + body + '</div>' + (tbl ? '<div class="v-table" hidden></div>' : '') + '</div>';
 }
 document.addEventListener('click', function (e) {
@@ -1087,7 +1101,7 @@ function renderCharts() {
   (c.managers || []).forEach(function (x) { x.go = !x.other && function () { setManager(x.label); }; });
   (c.branches || []).forEach(function (x) { x.go = x.other ? function () { drill('Other branches', rows.filter(notIn(c.branches, branchOf))); } : function () { drill('Branch: ' + x.label, rows.filter(function (r) { return branchOf(r) === x.label; })); }; });
 
-  if (on(['all', 'onboarding', 'exec'])) out += kpiCard(rows);
+  out += kpiBlocks(rows, P, noun);
   var teams = Object.keys(V.byTeam || {});
   if (on(['all', 'onboarding', 'exec']) && teams.length > 1) {
     var tl = teams.map(function (t) { return { label: t, count: V.byTeam[t], team: t, go: function () { drill('Waiting on: ' + t, allLate().filter(function (r) { return r.WHO_ACTS === t; })); } }; })
@@ -1144,7 +1158,7 @@ function renderCharts() {
         hbars(c.branches, noun) + asTable(c.branches, 'Branch', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_branch'));
     }
   } else if (PERSP_TEAM[P] && V.loaded.indexOf('alert1') >= 0) {
-    out += '<div class="card chart wide muted">No late ' + noun + 's in the files loaded. Load the all-teams alert (Alert 1) to see this view.</div>';
+    out += '<!--blk--><div class="card chart w-full muted">No late ' + noun + 's in the files loaded. Load the all-teams alert (Alert 1) to see this view.</div>';
   }
   var wk = (V.rows && V.rows.weekly || []).filter(function (r) { return P !== 'hm' || r.WHO_ACTS === 'Hiring manager'; });
   if (wk.length && on(['all', 'hm', 'exec', 'onboarding'])) {
@@ -1176,149 +1190,58 @@ function renderCharts() {
           ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['BRANCH', 'Branch'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'Email']],
         filters: [['FOUND_AS', 'Found as'], ['BRANCH', 'Branch']] });
   }
-  out += builderCard() + guideCard();
+  out += guideCard();
   var pi = PERSPECTIVES.filter(function (x) { return x[0] === P; })[0];
-  host.innerHTML = '<h2>Charts</h2><div class="persp" role="group" aria-label="See the charts as">' +
+  host.innerHTML = '<h2>Onboarding alerts dashboard</h2><div class="persp" role="group" aria-label="See the dashboard as">' +
     PERSPECTIVES.map(function (x) { return '<button type="button" data-persp="' + x[0] + '" aria-pressed="' + (x[0] === P) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
     '<div class="persp-say"><b>' + esc(pi[1]) + ' view.</b> ' + esc(pi[2]) + '</div>' +
-    '<p class="muted"><b>Click any bar to see the people behind it.</b> Hover for the number. <b>Switch any chart to Table</b> to see its rows, then filter, search or download them. Build your own chart at the bottom.</p><div class="charts">' +
-    (out || '<div class="card muted">No charts for this file.</div>') + '</div>';
+    '<p class="muted"><b>Click any number, bar or column to open the new hires behind it.</b> Hover for the number. Switch a block to Table to see its rows.</p><div class="charts">' +
+    (fitRows(out) || '<div class="card muted w-full">No blocks for this file.</div>') + '</div>';
 }
 
-function kpiCard(rows) {
+function kpiBlocks(rows, P, noun) {
   var people = {}; rows.forEach(function (r) { people[r.CANDIDATE_ID] = 1; });
-  var mgrs = {}; rows.forEach(function (r) { if (r.WHO_ACTS === 'Hiring manager') mgrs[r.HELD_BY] = 1; });
-  var old = rows.filter(function (r) { return n(r.DAYS_OVER) > 14; }).length;
-  var k = [];
-  if (V.loaded.indexOf('alert1') >= 0) k.push([rows.length, 'Late tasks'], [Object.keys(people).length, 'New hires waiting'],
-    [rows.length ? Math.round(old / rows.length * 100) + '%' : '0%', 'More than 2 weeks late'], [Object.keys(mgrs).length, 'Hiring managers with late tasks']);
-  if (V.tiles.stuck != null) k.push([V.tiles.stuck, 'Stuck outside tasks']);
-  if (V.tiles.alreadyHired != null) k.push([V.tiles.alreadyHired, 'Already in WinTeam']);
-  if (!k.length) return '';
-  return '<div class="card chart wide"><h3>The headline</h3><p class="take">Where onboarding stands in the report' + (V.loaded.length > 1 ? 's' : '') + ' you loaded.</p><div class="kpis">' +
-    k.map(function (x) { return '<div class="kpi"><b>' + (typeof x[0] === 'number' ? fmt(x[0]) : esc(x[0])) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div></div>';
+  var hm = rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; }), mgrs = {}; hm.forEach(function (r) { mgrs[r.HELD_BY] = 1; });
+  var old = rows.filter(function (r) { return n(r.DAYS_OVER) > 14; });
+  var k = [], wide = ['all', 'onboarding', 'exec'].indexOf(P) >= 0;
+  if (V.loaded.indexOf('alert1') >= 0 && rows.length) {
+    k.push([rows.length, 'Late ' + noun + 's', 'Open past their time limit.', function () { drill('Every late ' + noun, rows); }],
+      [Object.keys(people).length, 'New hires waiting', 'Have at least one late ' + noun + '.', function () { drill('New hires waiting', rows); }],
+      [Math.round(old.length / rows.length * 100) + '%', 'More than 2 weeks late', plural(old.length, noun) + ' past the limit by 15+ days.', function () { drill('More than 2 weeks late', old); }]);
+    if (hm.length && (P === 'all' || P === 'hm' || P === 'exec')) k.push([Object.keys(mgrs).length, 'Hiring managers with late tasks', plural(hm.length, 'late task') + ' between them.', function () { drill('Waiting on a hiring manager', hm); }]);
+  }
+  if (wide && V.tiles.stuck != null) k.push([V.tiles.stuck, 'Stuck outside tasks', 'No open task to chase.', function () { goTab('stuck'); }]);
+  if (wide && V.tiles.alreadyHired != null) k.push([V.tiles.alreadyHired, 'Already in WinTeam', 'Can be closed in Phenom.', function () { goTab('hired'); }]);
+  var size = { 1: ['full'], 2: ['half', 'half'], 3: ['third', 'third', 'third'], 4: ['quarter', 'quarter', 'quarter', 'quarter'],
+    5: ['third', 'third', 'third', 'half', 'half'], 6: ['third', 'third', 'third', 'third', 'third', 'third'] }[k.length] || [];
+  return k.map(function (x, i) {
+    return '<!--blk--><div class="card chart tile w-' + size[i] + '"' + goAttr(x[3]) + ' data-tip="Click to see them"><h3>' + esc(x[1]) + '</h3><b class="big">' +
+      (typeof x[0] === 'number' ? fmt(x[0]) : esc(x[0])) + '</b><span class="sm">' + esc(x[2]) + '</span></div>';
+  }).join('');
 }
-
-/* ---------- build your own chart: any loaded report, any column ---------- */
-var CB = null;
-function cbDefaults(rep) {
-  var d = { alert1: ['ACTION', 'rows', 'WHO_ACTS'], alert5: ['PROBLEM', 'rows', ''], weekly: ['MOST_LATE_TASK', 'sum:LATE_TASKS', ''], cleanup: ['GROUP_NAME', 'rows', ''] }[rep];
-  return { rep: rep, by: d[0], measure: d[1], split: d[2], chart: 'bars', top: 10 };
-}
-function cbRows(rep) { return rep === 'alert1' ? persRows() : (V.rows && V.rows[rep]) || []; }
-function cbMeasures(rep, kinds) {
-  var o = [['rows', { alert1: 'Late tasks', alert5: 'New hires stuck', weekly: 'People and teams', cleanup: 'New hires' }[rep] + ' (count)']];
-  if (rep !== 'weekly' && kinds.CANDIDATE_ID) o.push(['people', 'New hires (each counted once)']);
-  Object.keys(kinds).filter(function (k) { return kinds[k] === 'number'; }).forEach(function (k) {
-    var l = colName(k).toLowerCase();
-    o.push(['avg:' + k, 'Average ' + l], ['max:' + k, 'Highest ' + l], ['sum:' + k, 'Total ' + l]);
-  });
-  return o;
-}
-function builderCard() {
-  var reps = V.loaded.filter(function (k) { return cbRows(k).length; });
-  if (!reps.length) return '';
-  if (!CB || reps.indexOf(CB.rep) < 0) CB = cbDefaults(reps[0]);
-  var rows = cbRows(CB.rep), kinds = columnKinds(rows), cols = Object.keys(kinds);
-  var groupable = cols.filter(function (k) { return kinds[k] === 'text' || kinds[k] === 'date'; });
-  var splittable = cols.filter(function (k) { return kinds[k] === 'text' && k !== CB.by; });
-  var measures = cbMeasures(CB.rep, kinds);
-  if (groupable.indexOf(CB.by) < 0) CB.by = groupable[0];
-  if (!measures.some(function (m) { return m[0] === CB.measure; })) CB.measure = 'rows';
-  if (splittable.indexOf(CB.split) < 0) CB.split = '';
-  var additive = /^(rows|sum)/.test(CB.measure), counts = CB.measure === 'rows';
-  if (CB.chart === 'share' && !additive) CB.chart = 'bars';
-  var opt = function (list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + (o[2] ? ' title="' + esc(o[2]) + '"' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
-  var colOpt = function (k) { return [k, colName(k) + (kinds[k] === 'date' ? ' (by week)' : ''), anyHelp(k)]; };
-  var ctl = '<div class="ctl">' +
-    '<label>Report<select data-cb="rep">' + opt(reps.map(function (k) { return [k, REPORT_NAME[k]]; }), CB.rep) + '</select></label>' +
-    '<label>Group by<select data-cb="by">' + opt(groupable.map(colOpt), CB.by) + '</select></label>' +
-    '<label>Measure<select data-cb="measure">' + opt(measures, CB.measure) + '</select></label>' +
-    '<label>Split each bar by<select data-cb="split"' + (counts ? '' : ' disabled title="Splitting works with Number of rows"') + '>' + opt([['', 'No split']].concat(splittable.map(colOpt)), counts ? CB.split : '') + '</select></label>' +
-    '<label>Chart<select data-cb="chart">' + opt([['bars', 'Bars'], ['columns', 'Columns']].concat(additive ? [['share', 'Share of the total']] : []).concat([['table', 'Table']]), CB.chart) + '</select></label>' +
-    '<label>Show<select data-cb="top">' + opt([['10', 'Top 10'], ['20', 'Top 20'], ['0', 'All']], String(CB.top)) + '</select></label></div>';
-  var agg = aggregate(rows, { by: CB.by, measure: CB.measure, split: counts ? CB.split : '', top: CB.chart === 'share' ? 4 : CB.top }, kinds);
-  var mName = measures.filter(function (m) { return m[0] === CB.measure; })[0][1];
-  var unit = counts ? REPORT_UNIT[CB.rep] : CB.measure === 'people' ? 'new hire' : '';
-  var list = agg.items.map(function (x) { return { label: x.label, count: x.value, other: x.other, parts: x.parts, go: function () { cbShow(x); } }; });
-  var xl = agg.dated ? shortDate : function (l) { return l; };
-  var total = list.reduce(function (s, x) { return s + x.count; }, 0);
-  var top = list.filter(function (x) { return !x.other; }).slice().sort(function (a, b) { return b.count - a.count; })[0];
-  var take = !top ? 'No rows.' : agg.dated ? 'Peak: the week of <b>' + esc(shortDate(top.label)) + '</b>, ' + fmt(top.count) + '.'
-    : '<b>' + esc(top.label) + '</b> is highest: ' + fmt(top.count) + (additive && total ? ' (' + Math.round(top.count / total * 100) + '% of ' + fmt(total) + ')' : '') + '.';
-  var body;
-  if (CB.chart === 'table' || !list.length) body = plainTable(list, colName(CB.by), mName, xl);
-  else if (CB.chart === 'share') body = shareBar(list, unit);
-  else if (CB.chart === 'columns') body = columns(list, unit || 'value', xl);
-  else if (agg.splits) body = stackBars(list, agg.splits, splitColor(agg.splits, CB.split), unit);
-  else body = hbars(list.map(function (x) { return Object.assign({}, x, { label: xl(x.label) }); }), unit || 'value');
-  return '<div class="card chart wide builder" id="cbCard"><h3>Build your own chart</h3><p class="take">Pick a report, what to group by and what to measure. ' +
-    (CB.rep === 'alert1' && PERSP_TEAM[PERSP] ? 'Uses the ' + esc(PERSPECTIVES.filter(function (x) { return x[0] === PERSP; })[0][1].toLowerCase()) + ' rows. ' : '') +
-    'Hover a column name in the lists to see what it means. Click a bar to see its rows.</p>' + ctl +
-    '<p class="take"><b>' + esc(mName) + '</b> by ' + esc(colName(CB.by).toLowerCase()) + (counts && CB.split ? ', split by ' + esc(colName(CB.split).toLowerCase()) : '') + '. ' + take + '</p>' +
-    body + (CB.chart === 'table' ? '' : asTable(list, colName(CB.by), mName, xl)) + '<div id="cbRows"></div></div>';
-}
-document.addEventListener('change', function (e) {
-  var s = e.target.closest && e.target.closest('[data-cb]');
-  if (!s) return;
-  var k = s.getAttribute('data-cb');
-  if (k === 'rep') CB = cbDefaults(s.value); else CB[k] = k === 'top' ? +s.value : s.value;
-  var c = document.getElementById('cbCard');
-  c.outerHTML = builderCard();
-  var f = document.querySelector('#cbCard [data-cb="' + k + '"]'); if (f) f.focus();
-});
-function cbShow(x) {
-  var host = document.getElementById('cbRows'), rows = x.rows;
-  host.innerHTML = '<h3 style="margin-top:18px">' + esc(colName(CB.by)) + ': ' + esc(CB.by && cbDateLabel(x.label)) + ' · ' + plural(rows.length, 'row') + '</h3>';
-  var cols = CB.rep === 'alert1' ? lateCols() : Object.keys(rows[0] || {}).map(function (k) { return [k, colName(k)]; });
-  table(host, CB.rep === 'alert1' ? byOver(rows) : rows, cols, 'chart_' + String(x.label).replace(/\W+/g, '_').slice(0, 40), CB.rep === 'alert1' ? lateCell : null,
-    cols.filter(function (c) { return FILE_FILTERS.indexOf(c[0]) >= 0; }));
-  host.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-function cbDateLabel(l) { return /^\d{4}-\d{2}-\d{2}$/.test(l) ? 'week of ' + shortDate(l) : l; }
-function splitColor(splits, col) {
-  return function (s) {
-    if (s === 'Other') return OTHER;
-    if (col === 'WHO_ACTS' && TEAM_COLOR[s]) return TEAM_COLOR[s];
-    return SERIES[splits.indexOf(s)] || OTHER;
-  };
-}
-function stackBars(list, splits, colorOf, unit) {
-  var top = Math.max.apply(null, list.map(function (x) { return x.count; }).concat([1]));
-  return '<div class="legend">' + splits.map(function (s) { return '<span><i style="background:' + colorOf(s) + '"></i>' + esc(s) + '</span>'; }).join('') + '</div>' +
-    list.map(function (x) {
-      var segs = splits.filter(function (s) { return x.parts[s]; }).map(function (s) {
-        return '<i style="width:' + (x.parts[s] / x.count * 100).toFixed(2) + '%;background:' + colorOf(s) + '" data-tip="' + esc(x.label + ' · ' + s + ': ' + plural(x.parts[s], unit) + ' · click to see them') + '"></i>';
-      }).join('');
-      return '<div class="hb"' + goAttr(x.go) + ' data-tip="' + esc(x.label + ': ' + plural(x.count, unit)) + '"><span class="lab">' + esc(x.label) + '</span>' +
-        '<span class="tr"><span class="stack" style="width:calc((100% - 44px) * ' + (x.count / top).toFixed(4) + ')">' + segs + '</span><b>' + fmt(x.count) + '</b></span></div>';
-    }).join('');
-}
-function shareBar(list, unit) {
-  var total = list.reduce(function (s, x) { return s + x.count; }, 0) || 1;
-  var col = function (x, i) { return x.other ? OTHER : SERIES[i] || OTHER; };
-  return '<div class="share">' + list.map(function (x, i) {
-    return '<i' + goAttr(x.go) + ' style="width:' + (x.count / total * 100).toFixed(2) + '%;background:' + col(x, i) + '" data-tip="' + esc(x.label + ': ' + fmt(x.count) + ' (' + Math.round(x.count / total * 100) + '%) · click to see them') + '"></i>';
-  }).join('') + '</div><div class="share-l">' + list.map(function (x, i) {
-    return '<div' + goAttr(x.go) + '><i style="background:' + col(x, i) + '"></i><span>' + esc(x.label) + '</span><span class="num">' + fmt(x.count) + '</span><span class="num muted">' + Math.round(x.count / total * 100) + '%</span></div>';
-  }).join('') + '</div>';
-}
-function plainTable(list, a, b, xl) {
-  return '<table class="plain"><thead><tr><th>' + esc(a) + '</th><th class="num">' + esc(b) + '</th></tr></thead><tbody>' +
-    list.map(function (x) { return '<tr' + goAttr(x.go) + '><td>' + esc(xl(x.label)) + '</td><td class="num">' + fmt(x.count) + '</td></tr>'; }).join('') + '</tbody></table>';
+/* a half block with no partner on its row stretches to full width, so the grid never has holes */
+function fitRows(html) {
+  var SPAN = { full: 12, half: 6, third: 4, quarter: 3 }, pos = 0;
+  var b = html.split('<!--blk-->').filter(Boolean);
+  var span = function (h) { var m = h && h.match(/ w-(full|half|third|quarter)\b/); return m ? SPAN[m[1]] : 12; };
+  return b.map(function (h, i) {
+    var sp = span(h);
+    if (sp === 6 && pos === 0 && (!b[i + 1] || span(b[i + 1]) > 6)) { h = h.replace(' w-half', ' w-full'); sp = 12; }
+    pos = (pos + sp) % 12;
+    return h;
+  }).join('');
 }
 
 /* ---------- column guide: what every column means, and how to chart it ---------- */
 function guideCard() {
   var reps = V.loaded.filter(function (k) { return V.rows && (V.rows[k] || []).length; });
   if (!reps.length) return '';
-  var USE = { text: 'Group or split a chart by it', date: 'Trend by week', number: 'Measure it: average, highest, total', id: 'Look-up only, not charted' };
-  return '<div class="card chart wide guide"><h3>Column guide</h3><p class="take">Every column in the files you loaded: its plain name, what it tells you, and how you can chart it above.</p>' +
+  return '<!--blk--><div class="card chart w-full guide"><h3>Column guide</h3><p class="take">Every column in the files you loaded: its plain name and what it tells you.</p>' +
     reps.map(function (k) {
       var kinds = columnKinds(V.rows[k]);
       return '<details class="colhelp"><summary>' + esc(REPORT_NAME[k]) + ' (' + Object.keys(kinds).length + ' columns)</summary><p class="sm" style="margin-top:8px">' + esc(ROW_MEANS[k] || '') + '</p>' +
-        '<table class="plain"><thead><tr><th>Column in the file</th><th>Shown as</th><th>What it tells you</th><th>Use it in a chart</th></tr></thead><tbody>' +
-        Object.keys(kinds).map(function (c) { return '<tr><td><code>' + esc(c) + '</code></td><td>' + esc(colName(c)) + '</td><td>' + esc(colHelp(k, c)) + '</td><td>' + esc(USE[kinds[c]]) + '</td></tr>'; }).join('') +
+        '<table class="plain"><thead><tr><th>Column in the file</th><th>Shown as</th><th>What it tells you</th></tr></thead><tbody>' +
+        Object.keys(kinds).map(function (c) { return '<tr><td><code>' + esc(c) + '</code></td><td>' + esc(colName(c)) + '</td><td>' + esc(colHelp(k, c)) + '</td></tr>'; }).join('') +
         '</tbody></table></details>';
     }).join('') + '</div>';
 }
