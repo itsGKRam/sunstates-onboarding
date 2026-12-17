@@ -77,7 +77,7 @@ main section{padding:24px 0 48px}
 .also button:hover{background:var(--lilac-50)}.also button b{font-variant-numeric:tabular-nums}.also button:focus-visible{outline:3px solid var(--lilac-100)}
 .asof details{display:inline}.asof summary{display:inline;cursor:pointer;color:var(--lilac-300);font-weight:500;list-style:none}.asof summary::-webkit-details-marker{display:none}
 .asof ul{margin:6px 0 0;padding-left:18px;font-size:13px}
-th.sortable{cursor:pointer;user-select:none}th.sortable:hover{background:var(--lilac-50)}th .arr{color:var(--lilac-300);margin-left:4px;font-size:11px}
+.sortable{cursor:pointer;user-select:none}.sortable:hover{color:var(--lilac-300)}table.grid th{vertical-align:top;padding:8px 10px 8px;position:sticky;overflow:visible}.th-l{padding:2px 14px 6px 0}.th-f select,.th-f input{width:100%;min-width:90px;font:inherit;font-size:12px;font-weight:400;padding:5px 8px;border:1px solid var(--border-1);border-radius:8px;background:var(--bg-1);color:var(--fg-1)}.th-f .on{border-color:var(--lilac-300);background:var(--lilac-50)}.rz{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:2}.rz:hover,.rz:active{background:var(--lilac-100)}table.grid td{overflow-wrap:anywhere}table.grid th+th{border-left:1px solid var(--border-2)}th .arr{color:var(--lilac-300);margin-left:4px;font-size:11px}
 .login{position:relative;overflow:hidden}.login::before{content:'';position:absolute;left:0;right:0;top:0;height:6px;background:var(--gradient-holi)}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 4px;padding:0;list-style:none;counter-reset:s}
 .steps li{counter-increment:s;font-size:13px;color:var(--fg-3);background:var(--bg-2);border-radius:12px;padding:10px 12px}
@@ -90,6 +90,7 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{background:var(--l
 .bar b{text-align:right}
 
 /* tools + tables */
+.donut{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-top:6px}.donut circle[data-go]{cursor:pointer}.donut circle[data-go]:hover{stroke-width:28}.d-big{font-size:26px;font-weight:600;fill:var(--fg-1)}.d-sm{font-size:12px;fill:var(--fg-2)}.d-leg{list-style:none;margin:0;padding:0;flex:1;min-width:200px;display:grid;gap:6px}.d-leg li{display:grid;grid-template-columns:12px 1fr auto 44px;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;font-size:14px}.d-leg li[data-go]{cursor:pointer}.d-leg li[data-go]:hover{background:var(--lilac-50)}.d-leg i{width:12px;height:12px;border-radius:3px}.d-leg em{font-style:normal;color:var(--fg-2);text-align:right}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 14px}
 .tools input{padding:10px 14px;border:1px solid var(--border-1);border-radius:12px;min-width:280px;flex:1;max-width:440px;background:var(--bg-1)}
 .tools .grow{flex:1}
@@ -498,6 +499,14 @@ function namesHolder_(list, holder) {
   return String(list || '').split(',').some(function (x) { return x.trim() === holder; });
 }
 
+// the same row can sit in several files (Alerts 2/3/4 are slices of Alert 1): count it once
+var ROW_KEY = {
+  alert1: function (r) { return [r.CANDIDATE_ID, r.ACTION, r.HELD_BY].join('|'); },
+  alert5: function (r) { return [r.CANDIDATE_ID, r.PROBLEM, r.JOB_ID].join('|'); },
+  weekly: function (r) { return [r.HELD_BY, r.WHO_ACTS].join('|'); },
+  cleanup: function (r) { return [r.CANDIDATE_ID, r.GROUP_NAME, r.EMPLOYEE_ID].join('|'); }
+};
+
 /**
  * Uploaded files [{name, text}] -> dashboard view. Files of the same report type are combined.
  * holder (optional): one hiring manager's name. Late tasks and the weekly row are cut to tasks they hold;
@@ -505,12 +514,18 @@ function namesHolder_(list, holder) {
  */
 function viewFromFiles(files, nowMs, holder) {
   var KEY = { tasks: 'alert1', stuck: 'alert5', managers: 'weekly', cleanup: 'cleanup' };
-  var reports = {}, unknown = [];
-  files.forEach(function (f) {
-    var p = parseReportCsv(f.text), type = detectReport(p.rows), k = KEY[type];
+  var reports = {}, unknown = [], older = [], seen = {}, newest = {};
+  var parsed = files.map(function (f) { var p = parseReportCsv(f.text); return { f: f, p: p, k: KEY[detectReport(p.rows)] }; });
+  parsed.forEach(function (x) { if (x.k && x.p.generatedOn > (newest[x.k] || '')) newest[x.k] = x.p.generatedOn; });
+  parsed.forEach(function (x) {
+    var f = x.f, p = x.p, k = x.k;
     if (!k) { unknown.push(f.name); return; }
+    // an older day of a report would bring back tasks closed since: use only the newest day
+    if (p.generatedOn && newest[k] && String(p.generatedOn).slice(0, 10) < newest[k].slice(0, 10)) { older.push(f.name); return; }
     var r = reports[k] = reports[k] || { rows: [], generatedOn: null, files: [] };
-    r.rows = r.rows.concat(p.rows);
+    var had = seen[k] = seen[k] || {}, mine = {};
+    r.rows = r.rows.concat(p.rows.filter(function (row) { var key = ROW_KEY[k](row); mine[key] = 1; return !had[key]; }));
+    Object.keys(mine).forEach(function (key) { had[key] = 1; });
     r.files.push(f.name);
     if (p.generatedOn && (!r.generatedOn || p.generatedOn < r.generatedOn)) r.generatedOn = p.generatedOn;
   });
@@ -530,6 +545,7 @@ function viewFromFiles(files, nowMs, holder) {
   v.files = {};
   v.loaded.forEach(function (k) { v.files[k] = reports[k].files; });
   v.unknownFiles = unknown;
+  v.olderFiles = older;
   v.audience = holder ? { kind: 'manager', name: holder, viewing: true } : reports.alert1 ? audienceOf(reports.alert1.rows) : { kind: 'central', name: null };
   if (!reports.weekly && reports.alert1) v.managers = managersFromTasks(reports.alert1.rows);
   v.charts = chartsFrom(reports.alert1 ? reports.alert1.rows : []);
@@ -539,7 +555,6 @@ function viewFromFiles(files, nowMs, holder) {
 }
 
 if (typeof module !== 'undefined') module.exports = { parseReportCsv: parseReportCsv, findCsvLink: findCsvLink, buildView: buildView, detectReport: detectReport, audienceOf: audienceOf, managersFromTasks: managersFromTasks, viewFromFiles: viewFromFiles, chartsFrom: chartsFrom, columnKinds: columnKinds, aggregate: aggregate, lateShareBuckets: lateShareBuckets };
-
 </script>
 
 <script>
@@ -617,47 +632,80 @@ function mail(email, subject) {
   return email ? '<a class="mail" href="mailto:' + esc(email) + '?subject=' + encodeURIComponent(subject) + '">' + esc(email) + '</a>' : '<span class="sm">no email</span>';
 }
 
-/* ---------- generic searchable table ---------- */
+/* ---------- generic table: search, sort, a filter under every column, drag a column edge to resize ---------- */
 function table(host, rows, cols, fileName, cellFn, filters) {
-  var id = 't' + Math.random().toString(36).slice(2, 8);
-  filters = filters || [];
-  var sel = filters.map(function (f, i) {  // one dropdown per filter column: distinct values with counts
-    var cnt = {}; rows.forEach(function (r) { var v = String(r[f[0]] == null || r[f[0]] === '' ? '(blank)' : r[f[0]]); cnt[v] = (cnt[v] || 0) + 1; });
-    return '<select id="' + id + 'f' + i + '" aria-label="Filter by ' + esc(f[1]) + '"><option value="">All ' + esc(f[1].toLowerCase()) + '</option>' +
-      Object.keys(cnt).sort().map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + ' (' + cnt[v] + ')</option>'; }).join('') + '</select>';
+  var id = 't' + Math.random().toString(36).slice(2, 8), $ = function (x) { return host.querySelector('#' + id + x); };  // works before host is on the page
+  var forced = (filters || []).map(function (f) { return f[0]; });
+  var blank = function (v) { return v == null || v === '' ? '(blank)' : String(v); };
+  var kind = cols.map(function (c) {  // 'sel' = pick a value, 'num' = type >14 / <5, 'txt' = contains
+    var vals = {}, nums = true, k = 0;
+    rows.forEach(function (r) { var v = r[c[0]]; if (v != null && v !== '' && isNaN(+v)) nums = false; if (!vals[blank(v)]) { vals[blank(v)] = 0; k++; } vals[blank(v)]++; });
+    return { t: forced.indexOf(c[0]) >= 0 ? 'sel' : nums && k > 1 ? 'num' : k <= 40 ? 'sel' : 'txt', vals: vals };
+  });
+  var head = cols.map(function (c, i) {
+    var help = c[2] || anyHelp(c[0]), f = kind[i], ctl = f.t === 'sel'
+      ? '<select data-f="' + i + '" aria-label="Filter ' + esc(c[1]) + '"><option value="">All</option>' + Object.keys(f.vals).sort().map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + ' (' + f.vals[v] + ')</option>'; }).join('') + '</select>'
+      : '<input data-f="' + i + '" placeholder="' + (f.t === 'num' ? 'e.g. >14' : 'Contains…') + '" aria-label="Filter ' + esc(c[1]) + '">';
+    return '<th data-col="' + i + '" aria-sort="none"><div class="th-l sortable' + (help ? ' hint' : '') + '" title="' + esc(help || 'Click to sort') + '">' + esc(c[1]) + '<span class="arr"></span></div>' +
+      '<div class="th-f">' + ctl + '</div><span class="rz" title="Drag to resize" aria-hidden="true"></span></th>';
   }).join('');
   host.insertAdjacentHTML('beforeend',
-    '<div class="tools"><input type="search" id="' + id + 'q" placeholder="Search name, email, branch, manager…" aria-label="Search this list">' + sel +
-    '<span class="muted" id="' + id + 'c"></span><span class="grow"></span><button class="btn primary" type="button" id="' + id + 'd">Download this list</button></div>' +
-    '<div class="tbl"><table><thead><tr>' + cols.map(function (c, i) { return '<th class="sortable' + ((c[2] || anyHelp(c[0])) ? ' hint' : '') + '" data-col="' + i + '" aria-sort="none"' + ((c[2] || anyHelp(c[0])) ? ' title="' + esc(c[2] || anyHelp(c[0])) + '"' : ' title="Click to sort"') + '>' + esc(c[1]) + '<span class="arr"></span></th>'; }).join('') + '</tr></thead><tbody id="' + id + 'b"></tbody></table></div>');
+    '<div class="tools"><input type="search" id="' + id + 'q" placeholder="Search name, email, branch, manager…" aria-label="Search this list">' +
+    '<button class="btn" type="button" id="' + id + 'x">Clear filters</button><span class="muted" id="' + id + 'c"></span><span class="grow"></span><button class="btn primary" type="button" id="' + id + 'd">Download this list</button></div>' +
+    '<div class="tbl"><table class="grid"><thead><tr>' + head + '</tr></thead><tbody id="' + id + 'b"></tbody></table></div>');
+  var tbl = $('b').closest('table'), ctl = [].slice.call(tbl.querySelectorAll('[data-f]'));
   var view = rows;
+  function hit(f, raw, t) {
+    if (!f) return true;
+    if (t === 'sel') return blank(raw) === f;
+    var m = f.match(/^\s*(>=|<=|>|<|=)?\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (t === 'num' && m) { var x = parseFloat(raw), y = +m[2]; if (isNaN(x)) return false; var op = m[1] || '='; return op === '>' ? x > y : op === '<' ? x < y : op === '>=' ? x >= y : op === '<=' ? x <= y : x === y; }
+    return blank(raw).toLowerCase().indexOf(f.toLowerCase()) >= 0;
+  }
   function draw() {
-    var q = document.getElementById(id + 'q').value.trim().toLowerCase();
-    var picks = filters.map(function (f, i) { return document.getElementById(id + 'f' + i).value; });
-    var on = q || picks.some(Boolean);
+    var q = $('q').value.trim().toLowerCase();
+    var fv = ctl.map(function (el) { return el.value.trim(); });
+    var on = q || fv.some(Boolean);
+    ctl.forEach(function (el) { el.classList.toggle('on', !!el.value.trim()); });
     view = rows.filter(function (r) {
-      return filters.every(function (f, i) { var v = r[f[0]] == null || r[f[0]] === '' ? '(blank)' : String(r[f[0]]); return !picks[i] || v === picks[i]; }) &&
+      return cols.every(function (c, i) { return hit(fv[i], r[c[0]], kind[i].t); }) &&
         (!q || Object.keys(r).some(function (k) { return String(r[k]).toLowerCase().indexOf(q) >= 0; }));
     });
-    document.getElementById(id + 'b').innerHTML = view.map(function (r) { return '<tr>' + cols.map(function (c) { return '<td>' + (cellFn && cellFn(c[0], r) || esc(r[c[0]])) + '</td>'; }).join('') + '</tr>'; }).join('') ||
+    $('b').innerHTML = view.map(function (r) { return '<tr>' + cols.map(function (c) { return '<td>' + (cellFn && cellFn(c[0], r) || esc(r[c[0]])) + '</td>'; }).join('') + '</tr>'; }).join('') ||
       '<tr><td colspan="' + cols.length + '" class="muted">Nobody here.</td></tr>';
-    document.getElementById(id + 'c').textContent = on ? view.length + ' of ' + rows.length + ' shown' : rows.length + ' rows';
+    $('c').textContent = on ? view.length + ' of ' + rows.length + ' shown' : rows.length + ' rows';
   }
   var sortBy = -1, dir = 1;  // click a column name to sort; again to reverse
   var cmp = function (a, b) { var x = a[cols[sortBy][0]], y = b[cols[sortBy][0]], nx = parseFloat(x), ny = parseFloat(y);
     if (!isNaN(nx) && !isNaN(ny) && String(nx) === String(x).trim() && String(ny) === String(y).trim()) return (nx - ny) * dir;
     return String(x == null ? '' : x).localeCompare(String(y == null ? '' : y)) * dir; };
-  host.querySelectorAll('#' + id + 'b')[0].closest('table').querySelectorAll('th.sortable').forEach(function (th) {
-    th.onclick = function () {
-      var i = +th.getAttribute('data-col'); dir = sortBy === i ? -dir : 1; sortBy = i;
-      th.parentNode.querySelectorAll('th').forEach(function (x) { x.setAttribute('aria-sort', 'none'); x.querySelector('.arr').textContent = ''; });
-      th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending'); th.querySelector('.arr').textContent = dir > 0 ? '▲' : '▼';
+  tbl.querySelectorAll('.th-l').forEach(function (lab) {
+    lab.onclick = function () {
+      var th = lab.parentNode, i = +th.getAttribute('data-col'); dir = sortBy === i ? -dir : 1; sortBy = i;
+      tbl.querySelectorAll('thead th').forEach(function (x) { x.setAttribute('aria-sort', 'none'); x.querySelector('.arr').textContent = ''; });
+      th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending'); lab.querySelector('.arr').textContent = dir > 0 ? '▲' : '▼';
       rows = rows.slice().sort(cmp); draw();
     };
   });
-  document.getElementById(id + 'q').oninput = draw;
-  filters.forEach(function (f, i) { document.getElementById(id + 'f' + i).onchange = draw; });
-  document.getElementById(id + 'd').onclick = function () { download(view, cols, fileName); };
+  tbl.querySelectorAll('.rz').forEach(function (h) {  // first drag freezes every column at its width, then only this one moves
+    h.onmousedown = function (e) {
+      e.preventDefault();
+      var ths = [].slice.call(tbl.querySelectorAll('thead th')), th = h.parentNode;
+      if (tbl.style.tableLayout !== 'fixed') {
+        var w = ths.map(function (x) { return x.offsetWidth; });
+        ths.forEach(function (x, i) { x.style.width = w[i] + 'px'; });
+        tbl.style.width = w.reduce(function (s, x) { return s + x; }, 0) + 'px'; tbl.style.tableLayout = 'fixed';
+      }
+      var x0 = e.clientX, w0 = th.offsetWidth, t0 = tbl.offsetWidth;
+      var mv = function (ev) { var w = Math.max(70, w0 + ev.clientX - x0); th.style.width = w + 'px'; tbl.style.width = (t0 + w - w0) + 'px'; };
+      var up = function () { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); document.body.style.cursor = ''; };
+      document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); document.body.style.cursor = 'col-resize';
+    };
+  });
+  $('q').oninput = draw;
+  ctl.forEach(function (el) { el[el.tagName === 'SELECT' ? 'onchange' : 'oninput'] = draw; });
+  $('x').onclick = function () { $('q').value = ''; ctl.forEach(function (el) { el.value = ''; }); draw(); };
+  $('d').onclick = function () { download(view, cols, fileName); };
   draw();
 }
 
@@ -680,6 +728,7 @@ function renderAll(keepTab) {
     '<details><summary>' + plural(names.length, 'report') + ' loaded</summary><ul>' + names.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
   var b = '';
   if ((V.unknownFiles || []).length) b += '<div class="banner bad"><b>Not read:</b> ' + V.unknownFiles.map(esc).join(', ') + '. These are not onboarding alert reports.</div>';
+  if ((V.olderFiles || []).length) b += '<div class="banner warn"><b>Older copy not used:</b> ' + V.olderFiles.map(esc).join(', ') + '. A newer day of the same report is loaded; tasks in the older copy may be closed since.</div>';
   if ((V.stale || []).length) b += '<div class="banner warn"><b>Older report:</b> ' + V.stale.map(function (k) { return esc(labels[k]) + ' is from ' + esc(V.asOf[k]); }).join(', ') + '. Download today’s email for the latest.</div>';
   if (MGR) b += '<div class="banner warn"><b>Showing only ' + esc(MGR) + '.</b> Late tasks are the ones they hold. Stuck and already-hired lists show new hires whose job lists them as a hiring manager. <button class="linkbtn" type="button" data-mgr="">Show everyone</button></div>';
   document.getElementById('banners').innerHTML = b;
@@ -889,12 +938,14 @@ function renderFiles() {
     weekly: V.loaded.indexOf('weekly') >= 0 ? (V.managers || []).length : null, cleanup: (V.cleanup || []).length };
   var files = FILES.map(function (f) { var p = parseReportCsv(f.text), k = KEY[detectReport(p.rows)]; return { name: f.name, on: p.generatedOn, k: k, rows: k && MGR ? p.rows.filter(keep[k]) : p.rows }; })
     .filter(function (f) { return f.k; });
-  var total = {}; files.forEach(function (f) { total[f.k] = (total[f.k] || 0) + f.rows.length; });
+  var total = {}, keys = {}, old = V.olderFiles || [];  // a row in several files counts once, as on the dashboard
+  files.forEach(function (f) { if (old.indexOf(f.name) >= 0) return; keys[f.k] = keys[f.k] || {}; f.rows.forEach(function (r) { keys[f.k][ROW_KEY[f.k](r)] = 1; }); });
+  Object.keys(keys).forEach(function (k) { total[k] = Object.keys(keys[k]).length; });
   host.innerHTML = '<h2>Report files</h2><p class="muted">Each report exactly as the email sends it: same columns, same order, same names. The other tabs are built from these rows only. Hover a column name, or open “What each column means”, for a plain explanation.' +
     (MGR ? ' <b>Showing only rows for ' + esc(MGR) + '</b>, same as the other tabs.' : '') + '</p>';
   files.forEach(function (f) {
     var g = document.createElement('div'); g.className = 'group';
-    var same = shown[f.k] == null ? '' : total[f.k] === shown[f.k] ? '<span class="pill p-ok">Same as the dashboard: ' + fmt(shown[f.k]) + ' rows</span>'
+    var same = old.indexOf(f.name) >= 0 ? '<span class="pill p-late">Older copy, not used on the dashboard</span>' : shown[f.k] == null ? '' : total[f.k] === shown[f.k] ? '<span class="pill p-ok">Same as the dashboard: ' + fmt(shown[f.k]) + ' rows' + (files.filter(function (x) { return x.k === f.k; }).length > 1 ? ' across all ' + esc(REPORT_NAME[f.k].toLowerCase()) + ' files, each counted once' : '') + '</span>'
       : '<span class="pill p-late">Dashboard shows ' + fmt(shown[f.k]) + ', files have ' + fmt(total[f.k]) + '</span>';
     var cols = f.rows.length ? Object.keys(f.rows[0]).map(function (c) { return [c, c, colHelp(f.k, c)]; }) : [];
     g.innerHTML = '<h3>' + esc(f.name.replace(/\.(csv|xlsx?)$/i, '')) + '</h3><p class="muted">' + (f.on ? 'Report generated on ' + esc(f.on) + ' · ' : '') + plural(f.rows.length, 'row') + ' · ' + same + '</p>' +
@@ -999,6 +1050,24 @@ function hbars(list, unit, colorFn) {
       '<span class="tr"><i style="width:calc((100% - 44px) * ' + (x.count / top).toFixed(4) + ');background:' + c + '"></i><b>' + fmt(x.count) + '</b></span></div>';
   }).join('');
 }
+/* donut: share of a whole, only for 2-4 parts (more fold into Other); legend carries name, count and % */
+function donut(list, unit, colorFn) {
+  var tot = list.reduce(function (s, x) { return s + x.count; }, 0);
+  if (!tot) return '';
+  var R = 62, C = 2 * Math.PI * R, off = 0, gap = list.length > 1 ? 3 : 0;
+  var col = function (x, i) { return x.other ? OTHER : colorFn ? colorFn(x, i) : SERIES[i] || OTHER; };
+  var segs = list.map(function (x, i) {
+    var len = x.count / tot * C, tipT = esc(x.label + ': ' + plural(x.count, unit) + ' (' + pct(x.count, tot) + '%)' + (x.go ? ' · click to see them' : ''));
+    var seg = '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="' + col(x, i) + '" stroke-width="24" stroke-dasharray="' + Math.max(len - gap, 1).toFixed(2) + ' ' + C.toFixed(2) +
+      '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 80 80)"' + goAttr(x.go) + ' data-tip="' + tipT + '"></circle>';
+    off += len; return seg;
+  }).join('');
+  return '<div class="donut"><svg viewBox="0 0 160 160" width="168" height="168" role="img" aria-label="' + esc(list.map(function (x) { return x.label + ' ' + x.count; }).join(', ')) + '">' + segs +
+    '<text x="80" y="78" text-anchor="middle" class="d-big">' + fmt(tot) + '</text><text x="80" y="98" text-anchor="middle" class="d-sm">' + esc(unit) + 's</text></svg>' +
+    '<ul class="d-leg">' + list.map(function (x, i) {
+      return '<li' + goAttr(x.go) + ' data-tip="' + esc(x.go ? 'Click to see them' : x.label) + '"><i style="background:' + col(x, i) + '"></i><span>' + esc(x.label) + '</span><b>' + fmt(x.count) + '</b><em>' + pct(x.count, tot) + '%</em></li>';
+    }).join('') + '</ul></div>';
+}
 function columns(list, unit, xLabel) {
   var top = Math.max.apply(null, list.map(function (x) { return x.count; }).concat([1]));
   var every = Math.ceil(list.length / 10);  // show at most ~10 axis labels
@@ -1047,16 +1116,30 @@ var shortDate = function (d) { var t = new Date(d + 'T00:00:00Z'); return isNaN(
 /* ---------- perspectives: the same report seen from each seat ---------- */
 var PERSP = null;  // null = pick from the file that was loaded
 var PERSPECTIVES = [
-  ['all', 'Everything', 'Every chart for the files you loaded.'],
-  ['hm', 'Hiring manager', 'Which new hires are waiting on a hiring manager, and for how long. Clear the oldest first.'],
-  ['recruiter', 'Recruiter', 'New hires who still owe a form, or who never started onboarding. These are the people to nudge.'],
-  ['onboarding', 'Onboarding team', 'Where every new hire is held up, who has to act, and who can be closed because they are already in WinTeam.'],
-  ['legal', 'Legal', 'Approvals and reviews waiting on legal, oldest first, and which ones are really waiting on the new hire.'],
-  ['exec', 'Executive', 'The headline: how big the backlog is, how old it is, and which managers and branches drive it.']
+  ['all', 'Everything', 'Every block for the files you loaded, in one place.'],
+  ['hm', 'Hiring manager', 'Who is waiting on a hiring manager, the new hires to clear first, and which jobs and branches they sit in.'],
+  ['recruiter', 'Recruiter', 'New hires who still owe a form or never started onboarding, how long since their offer, and which recruiter owns them.'],
+  ['onboarding', 'Onboarding team', 'Where the process slows down: who has to act, the slowest steps, new hires stuck on several steps, and what can be closed.'],
+  ['legal', 'Legal', 'Legal approvals and reviews past their limit, which are really waiting on the new hire, and the oldest to clear first.'],
+  ['exec', 'Executive', 'The headline: how big and how old the backlog is, and which managers, regions and branches drive it.']
 ];
 var PERSP_TEAM = { hm: 'Hiring manager', recruiter: 'Candidate', legal: 'Legal team' };
 var PERSP_NOUN = { hm: 'hiring manager task', recruiter: 'candidate form', legal: 'legal task' };
 function defaultPersp() { return { manager: 'hm', managers: 'hm', legal: 'legal', candidate: 'recruiter' }[V.audience && V.audience.kind] || 'all'; }
+/* only the views the loaded files can answer: one manager's file shows only that manager's view */
+function availPersp() {
+  var extra = Object.keys(V.stuck || {}).length || (V.cleanup || []).length;  // stuck / already-hired lists cover everyone
+  if (V.audience && V.audience.kind === 'manager' && (V.audience.viewing || !extra)) return ['hm'];
+  var t = {}, m = {}; allLate().forEach(function (r) { t[r.WHO_ACTS] = 1; if (r.WHO_ACTS === 'Hiring manager') m[r.HELD_BY] = 1; });
+  var teams = Object.keys(t).length, tasks = V.loaded.indexOf('alert1') >= 0, out = [];
+  if (t['Hiring manager'] || (V.rows && (V.rows.weekly || []).length)) out.push('hm');
+  if (t['Candidate']) out.push('recruiter');
+  if (t['Legal team']) out.push('legal');
+  if (teams > 1 || extra) out.push('onboarding');
+  if (tasks && (teams > 1 || Object.keys(m).length > 1 || extra)) out.push('exec');  // exec needs late tasks to say anything new
+  if (out.length > 1 && tasks) out.unshift('all');  // without late tasks, Onboarding team already shows everything
+  return out.length ? out : ['all'];
+}
 function persRows() { var t = PERSP_TEAM[PERSP], rows = allLate(); return t ? rows.filter(function (r) { return r.WHO_ACTS === t; }) : rows; }
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('[data-persp]');
@@ -1086,13 +1169,36 @@ var REPORT_NAME = { alert1: 'Late onboarding tasks', alert5: 'Stuck outside task
 var REPORT_UNIT = { alert1: 'late task', alert5: 'new hire', weekly: 'task holder', cleanup: 'new hire' };
 var SERIES = ['#4543D9', '#1D9C91', '#C99400', '#D9482B'];  // validated categorical order; 5th+ folds into Other (grey)
 
+/* which blocks each view shows, in order; every block is built once in renderCharts */
+var VIEW_BLOCKS = {
+  all: ['whoActs', 'aging', 'steps', 'slowSteps', 'clearFirst', 'managers', 'recruiters', 'legalStatus', 'perHire', 'sinceOffer', 'offerWeeks', 'openedWeeks', 'jobs', 'branches', 'regions', 'opsMgrs', 'noMail', 'lateShare', 'stuck', 'hired'],
+  hm: ['aging', 'steps', 'clearFirst', 'managers', 'sinceOffer', 'openedWeeks', 'jobs', 'branches', 'noMail', 'lateShare'],
+  recruiter: ['steps', 'recruiters', 'clearFirst', 'perHire', 'sinceOffer', 'offerWeeks', 'jobs', 'stuck'],
+  legal: ['aging', 'legalStatus', 'steps', 'clearFirst', 'openedWeeks', 'branches'],
+  onboarding: ['whoActs', 'slowSteps', 'steps', 'perHire', 'openedWeeks', 'regions', 'noMail', 'lateShare', 'stuck', 'hired'],
+  exec: ['whoActs', 'aging', 'managers', 'regions', 'opsMgrs', 'branches', 'offerWeeks', 'lateShare', 'stuck', 'hired']
+};
+function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+function perPerson(rows) {  // one entry per new hire: their rows, worst first
+  var by = {}, out = [];
+  byOver(rows).forEach(function (r) { var k = r.CANDIDATE_ID || r.CANDIDATE; if (!by[k]) { by[k] = { name: r.CANDIDATE || k, rows: [] }; out.push(by[k]); } by[k].rows.push(r); });
+  return out;
+}
+function bucketCols(list, unit, rowsOf) { list.forEach(function (x) { x.go = x.count && function () { drill(x.label, rowsOf(x)); }; }); return columns(list, unit, function (l) { return l; }); }
+/* a count-by block: bars for the top values, click one to open its new hires */
+function groupBlock(title, rows, key, label, unit, size) {
+  var kf = function (r) { return r[key] || '(blank)'; }, l = countBy_(rows, kf, 10);
+  if (l.length < 2) return '';
+  l.forEach(function (x) { x.go = function () { drill(x.other ? title + ': everything else' : label + ': ' + x.label, rows.filter(x.other ? notIn(l, kf) : function (r) { return kf(r) === x.label; })); }; });
+  return card(title, '<b>' + esc(l[0].label) + '</b> has the most: ' + plural(l[0].count, unit) + ' (' + pct(l[0].count, rows.length) + '%). Click a bar to see them.',
+    hbars(l, unit) + asTable(l, label, 'Late tasks'), size || false, lateTbl(byOver(rows), title.toLowerCase().replace(/\W+/g, '_'), [key, label]));
+}
+
 function renderCharts() {
-  var host = document.getElementById('tab-charts');
-  if (!PERSP) PERSP = defaultPersp();
-  var P = PERSP, on = function (list) { return list.indexOf(P) >= 0; };
-  var mine = V.audience && V.audience.kind === 'manager';
-  var rows = persRows(), c = chartsFrom(rows), noun = PERSP_NOUN[P] || 'task';
-  var lateTotal = rows.length, out = '';
+  var host = document.getElementById('tab-charts'), avail = availPersp();
+  if (!PERSP || avail.indexOf(PERSP) < 0) PERSP = avail.indexOf(defaultPersp()) >= 0 ? defaultPersp() : avail[0];
+  var P = PERSP, mine = V.audience && V.audience.kind === 'manager';
+  var rows = persRows(), c = chartsFrom(rows), noun = PERSP_NOUN[P] || 'task', lateTotal = rows.length;
   GO = []; TBL = [];
   var branchOf = function (r) { return r.BRANCH || '(no branch)'; };
   (c.aging || []).forEach(function (x, i) { var b = AGE_BUCKETS[i]; x.go = x.count && function () { drill(x.label + ' past the limit', rows.filter(function (r) { var d = n(r.DAYS_OVER); return d >= b[0] && d <= b[1]; })); }; });
@@ -1101,117 +1207,187 @@ function renderCharts() {
   (c.managers || []).forEach(function (x) { x.go = !x.other && function () { setManager(x.label); }; });
   (c.branches || []).forEach(function (x) { x.go = x.other ? function () { drill('Other branches', rows.filter(notIn(c.branches, branchOf))); } : function () { drill('Branch: ' + x.label, rows.filter(function (r) { return branchOf(r) === x.label; })); }; });
 
-  out += kpiBlocks(rows, P, noun);
-  var teams = Object.keys(V.byTeam || {});
-  if (on(['all', 'onboarding', 'exec']) && teams.length > 1) {
-    var tl = teams.map(function (t) { return { label: t, count: V.byTeam[t], team: t, go: function () { drill('Waiting on: ' + t, allLate().filter(function (r) { return r.WHO_ACTS === t; })); } }; })
-      .sort(function (a, b) { return b.count - a.count; });
-    out += card('Who has to act', '<b>' + esc(tl[0].label) + '</b> holds ' + Math.round(tl[0].count / lateTotal * 100) + '% of the ' + fmt(lateTotal) + ' late tasks. Each colour is the same team in every chart.',
-      hbars(tl, 'late task', function (x) { return TEAM_COLOR[x.label] || ONE; }) + asTable(tl, 'Who acts', 'Late tasks'), false, lateTbl(byOver(allLate()), 'late_by_team'));
-  }
-  if (lateTotal) {
-    var over2w = c.aging.slice(3).reduce(function (s, x) { return s + x.count; }, 0);
-    out += card('How late are the late ' + noun + 's?', '<b>' + plural(over2w, noun) + '</b> of ' + fmt(lateTotal) + ' (' + Math.round(over2w / lateTotal * 100) + '%) are more than 2 weeks past their limit. These are the oldest and should be closed first.',
-      columns(c.aging, noun, function (l) { return l; }) + asTable(c.aging, 'Days past the limit', 'Late tasks'), false,
-      lateTbl(byOver(rows.map(function (r) { var d = n(r.DAYS_OVER), b = AGE_BUCKETS.filter(function (x) { return d >= x[0] && d <= x[1]; })[0]; return Object.assign({ LATE_BY: b ? b[2] : '' }, r); })), 'late_by_age', ['LATE_BY', 'Days past the limit']));
-    var tk = {}; c.byTask.forEach(function (x) { if (x.team) tk[x.team] = 1; }); tk = Object.keys(tk);
-    var first = c.byTask[0];
-    out += card(mine ? (V.audience.viewing ? esc(firstName(V.audience.name)) + '’s late tasks by step' : 'Your late tasks by step') : P === 'recruiter' ? 'Which forms are late' : 'Which steps are late',
-      '<b>' + esc(first.label) + '</b> has the most: ' + fmt(first.count) + ' (' + Math.round(first.count / lateTotal * 100) + '%). Click a bar to open that step.',
-      (tk.length > 1 ? '<div class="legend">' + tk.map(function (t) { return '<span><i style="background:' + (TEAM_COLOR[t] || ONE) + '"></i>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
-      hbars(c.byTask, noun, function (x) { return TEAM_COLOR[x.team] || ONE; }) + asTable(c.byTask, 'Step', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_step'));
-    if (P === 'legal') {
-      var st = countBy_(rows, function (r) { return r.CRM_STATUS || '(blank)'; }, 6);
-      st.forEach(function (x) { x.go = !x.other && function () { drill('Legal tasks with status: ' + x.label, rows.filter(function (r) { return (r.CRM_STATUS || '(blank)') === x.label; })); }; });
-      var ins = rows.filter(function (r) { return /insufficien/i.test(r.CRM_STATUS); }).length;
-      out += card('Is it really waiting on legal?', (ins ? '<b>' + plural(ins, 'legal task') + '</b> (' + Math.round(ins / lateTotal * 100) + '%) say “Insufficiency”: legal flagged something missing, so these may be waiting on the new hire, not on legal.' : 'Status Phenom shows on each late legal task.'),
-        hbars(st, 'legal task') + asTable(st, 'Status in Phenom', 'Late legal tasks'), false, lateTbl(byOver(rows), 'legal_by_status', ['CRM_STATUS', 'Status in Phenom']));
-    }
-    if (c.offerWeeks.length && on(['all', 'recruiter', 'onboarding', 'exec'])) {
-      var peak = c.offerWeeks.slice().sort(function (a, b) { return b.count - a.count; })[0];
-      var people = c.offerWeeks.reduce(function (s, x) { return s + x.count; }, 0);
-      out += card('When these new hires accepted their offer', 'Each bar is one week, by the Monday it starts. <b>' + plural(people, 'new hire') + '</b> have a late ' + noun + '; the most (' + fmt(peak.count) + ') accepted in the week of ' + esc(shortDate(peak.label)) + '.',
+  var B = {
+    whoActs: function () {
+      var teams = Object.keys(V.byTeam || {}), all = allLate();
+      if (teams.length < 2) return '';
+      var tl = teams.map(function (t) { return { label: t, count: V.byTeam[t], team: t, go: function () { drill('Waiting on: ' + t, all.filter(function (r) { return r.WHO_ACTS === t; })); } }; }).sort(function (a, b) { return b.count - a.count; });
+      return card('Who has to act', '<b>' + esc(tl[0].label) + '</b> holds ' + pct(tl[0].count, all.length) + '% of the ' + fmt(all.length) + ' late tasks. Each colour is the same team in every chart.',
+        donut(tl, 'late task', function (x) { return TEAM_COLOR[x.label] || ONE; }) + asTable(tl, 'Who acts', 'Late tasks'), false, lateTbl(byOver(all), 'late_by_team'));
+    },
+    aging: function () {
+      if (!lateTotal) return '';
+      var over2w = c.aging.slice(3).reduce(function (s, x) { return s + x.count; }, 0);
+      return card('How late are the late ' + noun + 's?', '<b>' + plural(over2w, noun) + '</b> of ' + fmt(lateTotal) + ' (' + pct(over2w, lateTotal) + '%) are more than 2 weeks past their limit. These are the oldest and should be closed first.',
+        columns(c.aging, noun, function (l) { return l; }) + asTable(c.aging, 'Days past the limit', 'Late tasks'), false,
+        lateTbl(byOver(rows.map(function (r) { var d = n(r.DAYS_OVER), b = AGE_BUCKETS.filter(function (x) { return d >= x[0] && d <= x[1]; })[0]; return Object.assign({ LATE_BY: b ? b[2] : '' }, r); })), 'late_by_age', ['LATE_BY', 'Days past the limit']));
+    },
+    steps: function () {
+      if (!lateTotal) return '';
+      var tk = {}; c.byTask.forEach(function (x) { if (x.team) tk[x.team] = 1; }); tk = Object.keys(tk);
+      var first = c.byTask[0];
+      return card(mine ? (V.audience.viewing ? esc(firstName(V.audience.name)) + '’s late tasks by step' : 'Your late tasks by step') : P === 'recruiter' ? 'Which forms are late' : 'Which steps are late',
+        '<b>' + esc(first.label) + '</b> has the most: ' + fmt(first.count) + ' (' + pct(first.count, lateTotal) + '%). Click a bar to open that step.',
+        (tk.length > 1 ? '<div class="legend">' + tk.map(function (t) { return '<span><i style="background:' + (TEAM_COLOR[t] || ONE) + '"></i>' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+        hbars(c.byTask, noun, function (x) { return TEAM_COLOR[x.team] || ONE; }) + asTable(c.byTask, 'Step', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_step'));
+    },
+    slowSteps: function () {  // average days past the limit, per step
+      var g = {}; rows.forEach(function (r) { var k = r.ACTION; if (!g[k]) g[k] = { label: k, sum: 0, n: 0, lim: r.LIMIT_DAYS, team: r.WHO_ACTS }; g[k].sum += n(r.DAYS_OVER); g[k].n++; });
+      var l = Object.keys(g).map(function (k) { var x = g[k]; x.count = Math.round(x.sum / x.n); return x; }).filter(function (x) { return x.n >= 2; }).sort(function (a, b) { return b.count - a.count; }).slice(0, 10);
+      if (l.length < 2) return '';
+      l.forEach(function (x) { x.go = function () { goTask(x.label); }; });
+      return card('Slowest steps', '<b>' + esc(l[0].label) + '</b> runs longest: on average ' + plural(l[0].count, 'day') + ' past its ' + esc(l[0].lim || '?') + '-day limit. Bars show the average days late per step (steps with 2+ late tasks).',
+        hbars(l, 'day late on average', function (x) { return TEAM_COLOR[x.team] || ONE; }) + asTable(l, 'Step', 'Average days late'), false, lateTbl(byOver(rows), 'slowest_steps', ['ACTION', 'Step']));
+    },
+    clearFirst: function () {
+      var pp = perPerson(rows).slice(0, 10);
+      if (!pp.length) return '';
+      var l = pp.map(function (p) { return { label: p.name, count: n(p.rows[0].DAYS_OVER), go: function () { drill(p.name, p.rows); } }; });
+      return card('Clear these first', 'The ' + pp.length + ' new hires who have waited longest. <b>' + esc(l[0].label) + '</b> is ' + plural(l[0].count, 'day') + ' past the limit. Click a name to see their late steps.',
+        hbars(l, 'day late', function () { return '#D9482B'; }) + asTable(l, 'New hire', 'Most days late'), false, lateTbl([].concat.apply([], pp.map(function (p) { return p.rows; })), 'clear_these_first'));
+    },
+    managers: function () {
+      if (mine || c.managers.length < 2) return '';
+      var top = c.managers.filter(function (x) { return !x.other; }), mt = top.reduce(function (s, x) { return s + x.count; }, 0), all = c.managers.reduce(function (s, x) { return s + x.count; }, 0);
+      return card('Hiring managers with the most late tasks', 'The top ' + top.length + ' hold <b>' + pct(mt, all) + '%</b> of late hiring-manager tasks. Following up with them clears most of the backlog. Click a name to see only that manager.',
+        hbars(top, 'late task') + asTable(c.managers, 'Hiring manager', 'Late tasks'), false, lateTbl(byOver(rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; })), 'late_hiring_manager_tasks'));
+    },
+    recruiters: function () {
+      var rr = rows.filter(function (r) { return r.WHO_ACTS === 'Candidate'; });
+      if (!rr.some(function (r) { return r.RECRUITERS; })) return '';
+      return groupBlock('Late forms by recruiter', rr, 'RECRUITERS', 'Recruiters on the job', 'late form');
+    },
+    legalStatus: function () {
+      var lr = rows.filter(function (r) { return r.WHO_ACTS === 'Legal team'; });
+      if (!lr.length) return '';
+      var kf = function (r) { var v = String(r.CRM_STATUS || '(blank)').toLowerCase(); return v.charAt(0).toUpperCase() + v.slice(1); };  // 'Insufficiency Raised' = 'Insufficiency raised'
+      var st = countBy_(lr, kf, 3);
+      st.forEach(function (x) { x.go = x.other ? function () { drill('Legal tasks: other statuses', lr.filter(notIn(st, kf))); } : function () { drill('Legal tasks with status: ' + x.label, lr.filter(function (r) { return kf(r) === x.label; })); }; });
+      var ins = lr.filter(function (r) { return /insufficien/i.test(r.CRM_STATUS); }).length;
+      return card('Is it really waiting on legal?', (ins ? '<b>' + plural(ins, 'legal task') + '</b> (' + pct(ins, lr.length) + '%) say “Insufficiency”: legal flagged something missing, so these may be waiting on the new hire, not on legal.' : 'Status Phenom shows on each late legal task.'),
+        donut(st, 'legal task') + asTable(st, 'Status in Phenom', 'Late legal tasks'), false, lateTbl(byOver(lr), 'legal_by_status', ['CRM_STATUS', 'Status in Phenom']));
+    },
+    perHire: function () {
+      var pp = perPerson(rows);
+      if (pp.length < 2) return '';
+      var bk = [[1, 1, '1 late step'], [2, 2, '2 late steps'], [3, 3, '3 late steps'], [4, Infinity, '4 or more']];
+      var l = bk.map(function (b) { var who = pp.filter(function (p) { return p.rows.length >= b[0] && p.rows.length <= b[1]; }); return { label: b[2], count: who.length, who: who }; });
+      var many = l[2].count + l[3].count;
+      return card('New hires stuck on several steps', '<b>' + plural(many, 'new hire') + '</b> (' + pct(many, pp.length) + '%) have 3 or more late steps at once. One call to them, or their manager, clears several tasks.',
+        bucketCols(l, 'new hire', function (x) { return [].concat.apply([], x.who.map(function (p) { return p.rows; })); }) + asTable(l, 'Late steps per new hire', 'New hires'), false,
+        lateTbl(byOver(rows.map(function (r) { var k = r.CANDIDATE_ID || r.CANDIDATE, k2 = rows.filter(function (x) { return (x.CANDIDATE_ID || x.CANDIDATE) === k; }).length; return Object.assign({ STEPS_LATE: k2 >= 4 ? '4 or more' : String(k2) }, r); })), 'late_steps_per_new_hire', ['STEPS_LATE', 'Late steps for this new hire']));
+    },
+    sinceOffer: function () {
+      var pp = perPerson(rows);
+      if (pp.length < 2) return '';
+      var bk = [[0, 7, 'Under 1 week'], [8, 14, '1–2 weeks'], [15, 30, '2–4 weeks'], [31, 60, '1–2 months'], [61, Infinity, 'Over 2 months']];
+      var l = bk.map(function (b) { var who = pp.filter(function (p) { var d = n(p.rows[0].DAYS_SINCE_OFFER); return d >= b[0] && d <= b[1]; }); return { label: b[2], count: who.length, who: who }; });
+      var long = l[3].count + l[4].count;
+      return card('How long since the offer', '<b>' + plural(long, 'new hire') + '</b> accepted their offer more than a month ago and still have a late ' + noun + '. The longer the wait, the more likely they walk away.',
+        bucketCols(l, 'new hire', function (x) { return [].concat.apply([], x.who.map(function (p) { return p.rows; })); }) + asTable(l, 'Since the offer', 'New hires'), false, lateTbl(byOver(rows), 'since_offer'));
+    },
+    offerWeeks: function () {
+      if (!c.offerWeeks.length) return '';
+      var peak = c.offerWeeks.slice().sort(function (a, b) { return b.count - a.count; })[0], people = c.offerWeeks.reduce(function (s, x) { return s + x.count; }, 0);
+      return card('When these new hires accepted their offer', 'Each bar is one week, by the Monday it starts. <b>' + plural(people, 'new hire') + '</b> have a late ' + noun + '; the most (' + fmt(peak.count) + ') accepted in the week of ' + esc(shortDate(peak.label)) + '.',
         columns(c.offerWeeks, 'new hire', shortDate) + asTable(c.offerWeeks, 'Week of', 'New hires with a late task', shortDate), true,
         lateTbl(byOver(rows.map(function (r) { return Object.assign({ OFFER_WEEK: weekOf_(r.OFFER_ACCEPTED) }, r); })), 'late_by_offer_week', ['OFFER_WEEK', 'Offer week (Monday)']));
-    }
-    if (!mine && c.managers.length > 1 && on(['all', 'hm', 'exec'])) {
-      var mt = c.managers.filter(function (x) { return !x.other; }).reduce(function (s, x) { return s + x.count; }, 0), all = c.managers.reduce(function (s, x) { return s + x.count; }, 0);
-      out += card('Hiring managers with the most late tasks', 'The top ' + Math.min(10, c.managers.filter(function (x) { return !x.other; }).length) + ' hold <b>' + Math.round(mt / all * 100) + '%</b> of late hiring-manager tasks. Following up with them clears most of the backlog. Click a name to see only that manager.',
-        hbars(c.managers.filter(function (x) { return !x.other; }), 'late task') + asTable(c.managers, 'Hiring manager', 'Late tasks'), false,
-        lateTbl(byOver(rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; })), 'late_hiring_manager_tasks'));
-    }
-    var noMail = rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager' && !String(r.HELD_BY_EMAIL || '').trim(); });
-    if (!mine && noMail.length && on(['all', 'hm', 'onboarding'])) {
+    },
+    openedWeeks: function () {
+      var l = countBy_(rows, function (r) { return weekOf_(r.OPEN_SINCE); }).sort(function (a, b) { return a.label < b.label ? -1 : 1; });
+      if (l.length < 2) return '';
+      l.forEach(function (x) { x.go = function () { drill('Opened in the week of ' + shortDate(x.label), rows.filter(function (r) { return weekOf_(r.OPEN_SINCE) === x.label; })); }; });
+      var peak = l.slice().sort(function (a, b) { return b.count - a.count; })[0];
+      return card('When the late ' + noun + 's were opened', 'Each bar is one week. The most late ' + noun + 's (' + fmt(peak.count) + ') were opened in the week of <b>' + esc(shortDate(peak.label)) + '</b>. Old bars on the left are the ones nobody has touched.',
+        columns(l, noun, shortDate) + asTable(l, 'Week of', 'Late tasks', shortDate), true,
+        lateTbl(byOver(rows.map(function (r) { return Object.assign({ OPEN_WEEK: weekOf_(r.OPEN_SINCE) }, r); })), 'late_by_open_week', ['OPEN_WEEK', 'Opened week (Monday)']));
+    },
+    jobs: function () { return groupBlock('Late ' + noun + 's by job', rows, 'JOB_TITLE', 'Job title', noun); },
+    branches: function () {
+      if (c.branches.length < 2) return '';
+      return card('Late ' + noun + 's by branch', '<b>' + esc(c.branches[0].label) + '</b> has the most: ' + fmt(c.branches[0].count) + '. Click a bar to see them.',
+        hbars(c.branches, noun) + asTable(c.branches, 'Branch', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_branch'));
+    },
+    regions: function () { return groupBlock('Late ' + noun + 's by region', rows, 'REGION', 'Region', noun); },
+    opsMgrs: function () { return groupBlock('Late ' + noun + 's by ops account manager', rows, 'OPS_ACCOUNT_MANAGER', 'Ops account manager', noun); },
+    noMail: function () {
+      var noMail = rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager' && !String(r.HELD_BY_EMAIL || '').trim(); });
+      if (mine || !noMail.length) return '';
       var nm = countBy_(noMail, function (r) { return r.HELD_BY; }, 8);
       nm.forEach(function (x) { x.go = function () { drill(x.other ? 'Hiring managers with no email' : 'No email: ' + x.label, x.other ? noMail.filter(notIn(nm, function (r) { return r.HELD_BY; })) : noMail.filter(function (r) { return r.HELD_BY === x.label; })); }; });
-      out += card('Hiring managers who cannot get their alert', '<b>' + plural(noMail.length, 'late task') + '</b> sit with ' + plural(Object.keys(noMail.reduce(function (o, r) { o[r.HELD_BY] = 1; return o; }, {})).length, 'hiring manager') + ' who have no email in Phenom, so their own alert cannot reach them. Adding the email to their user record fixes it.',
+      return card('Hiring managers who cannot get their alert', '<b>' + plural(noMail.length, 'late task') + '</b> sit with ' + plural(Object.keys(noMail.reduce(function (o, r) { o[r.HELD_BY] = 1; return o; }, {})).length, 'hiring manager') + ' who have no email in Phenom, so their own alert cannot reach them. Adding the email to their user record fixes it.',
         hbars(nm, 'late task', function () { return '#D9482B'; }) + asTable(nm, 'Hiring manager (no email)', 'Late tasks'), false, lateTbl(byOver(noMail), 'hiring_managers_no_email'));
+    },
+    lateShare: function () {
+      var wk = (V.rows && V.rows.weekly || []).filter(function (r) { return P !== 'hm' || r.WHO_ACTS === 'Hiring manager'; });
+      if (!wk.length) return '';
+      var sb = lateShareBuckets(wk), live = sb.reduce(function (s, x) { return s + x.count; }, 0), half = sb[3].count + sb[4].count;
+      sb.forEach(function (x) { x.go = x.count && function () { goTab('managers'); }; });
+      return card('How much of each person’s work is late', 'Each bar counts the people and teams holding open onboarding tasks, by the share of those tasks that are late. <b>' + fmt(half) + ' of ' + fmt(live) + '</b> have more than half of their tasks late; ' + fmt(sb[0].count) + ' have none late.',
+        columns(sb, 'person or team', function (l) { return l; }) + asTable(sb, '% of open tasks late', 'People and teams'), false,
+        { rows: wk.slice().sort(function (a, b) { return n(b.PCT_LATE) - n(a.PCT_LATE) || n(b.LATE_TASKS) - n(a.LATE_TASKS); }), name: 'late_share_by_person',
+          cols: ['HELD_BY', 'WHO_ACTS', 'OPEN_TASKS', 'LATE_TASKS', 'PCT_LATE', 'PEOPLE_WAITING', 'OLDEST_DAYS_OPEN', 'MOST_LATE_TASK', 'HELD_BY_EMAIL'].map(function (k) { return [k, colName(k)]; }),
+          filters: [['WHO_ACTS', 'Who acts']] });
+    },
+    stuck: function () {
+      var stk = Object.keys(V.stuck || {}).filter(function (p) { return P !== 'recruiter' || /never started/i.test(p); });
+      if (!stk.length) return '';
+      var sl = stk.map(function (p) { return { label: p.replace(/^\d\s/, ''), count: V.stuck[p].length, go: function () { goGroup(Object.keys(V.stuck).indexOf(p)); } }; });
+      return card(P === 'recruiter' ? 'Never started onboarding' : 'Stuck outside tasks', (P === 'recruiter' ? 'Accepted the offer, but onboarding never started. ' : 'New hires with no open task to chase. ') + '<b>' + plural(sl.reduce(function (s, x) { return s + x.count; }, 0), 'new hire') + '</b> in total.',
+        (sl.length > 1 ? donut(sl, 'new hire') : hbars(sl, 'new hire')) + asTable(sl, 'Problem', 'New hires'), false, {
+          rows: [].concat.apply([], stk.map(function (p) { return V.stuck[p].map(function (r) { return Object.assign({ PROBLEM_: p.replace(/^\d\s/, '') }, r); }); })), name: 'stuck_outside_tasks',
+          cols: [['PROBLEM_', 'Problem'], ['CANDIDATE', 'New hire'], ['DAYS_STUCK', 'Days stuck'], ['LAST_STEP_DONE', 'Last step done'], ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['TRANSFER_TRIES', 'Tries'],
+            ['BRANCH', 'Branch'], ['HIRING_MANAGERS', 'Hiring managers'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']],
+          filters: [['PROBLEM_', 'Problem'], ['BRANCH', 'Branch']] });
+    },
+    hired: function () {
+      if (!(V.cleanup || []).length) return '';
+      var g = {}; V.cleanup.forEach(function (r) { var k = String(r.GROUP_NAME).replace(/^[AB]\s/, ''); g[k] = (g[k] || 0) + 1; });
+      var gl = Object.keys(g).map(function (k) { return { label: k, count: g[k], go: function () { goSearch('hired', k); } }; }).sort(function (a, b) { return b.count - a.count; });
+      return card('Already hired in WinTeam', '<b>' + plural(V.cleanup.length, 'person').replace('persons', 'people') + '</b> Phenom still shows as waiting. Closing them shrinks the backlog with no follow-up needed.',
+        donut(gl, 'person') + asTable(gl, 'Found as', 'People'), false, {
+          rows: V.cleanup.map(function (r) { return Object.assign({ FOUND_AS: String(r.GROUP_NAME).replace(/^[AB]\s/, '') }, r); }), name: 'already_hired',
+          cols: [['FOUND_AS', 'Found as'], ['CANDIDATE', 'New hire'], ['EMPLOYEE_STATUS', 'Employee status'], ['EMPLOYEE_HIRE_DATE', 'Employee hire date'], ['EMPLOYEE_ID', 'Employee #'], ['OPEN_TASKS', 'Open tasks in Phenom'],
+            ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['BRANCH', 'Branch'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'Email']],
+          filters: [['FOUND_AS', 'Found as'], ['BRANCH', 'Branch']] });
     }
-    if (P === 'recruiter' && rows.some(function (r) { return r.RECRUITERS; })) {
-      var rc = countBy_(rows, function (r) { return r.RECRUITERS || '(no recruiter on the job)'; }, 10);
-      rc.forEach(function (x) { x.go = function () { drill(x.other ? 'Other recruiters' : 'Recruiter: ' + x.label, x.other ? rows.filter(notIn(rc, function (r) { return r.RECRUITERS || '(no recruiter on the job)'; })) : rows.filter(function (r) { return (r.RECRUITERS || '(no recruiter on the job)') === x.label; })); }; });
-      out += card('Late forms by recruiter', '<b>' + esc(rc[0].label) + '</b> has the most new hires to nudge: ' + plural(rc[0].count, 'late form') + '. Click a name to see only their list.',
-        hbars(rc, 'late form') + asTable(rc, 'Recruiters on the job', 'Late forms'), false, lateTbl(byOver(rows), 'late_forms_by_recruiter', ['RECRUITERS', 'Recruiters on the job']));
-    }
-    if (c.branches.length > 1) {
-      out += card('Late ' + noun + 's by branch', '<b>' + esc(c.branches[0].label) + '</b> has the most: ' + fmt(c.branches[0].count) + '.',
-        hbars(c.branches, noun) + asTable(c.branches, 'Branch', 'Late tasks'), false, lateTbl(byOver(rows), 'late_by_branch'));
-    }
-  } else if (PERSP_TEAM[P] && V.loaded.indexOf('alert1') >= 0) {
-    out += '<!--blk--><div class="card chart w-full muted">No late ' + noun + 's in the files loaded. Load the all-teams alert (Alert 1) to see this view.</div>';
-  }
-  var wk = (V.rows && V.rows.weekly || []).filter(function (r) { return P !== 'hm' || r.WHO_ACTS === 'Hiring manager'; });
-  if (wk.length && on(['all', 'hm', 'exec', 'onboarding'])) {
-    var sb = lateShareBuckets(wk), live = sb.reduce(function (s, x) { return s + x.count; }, 0), half = sb[3].count + sb[4].count;
-    sb.forEach(function (x) { x.go = x.count && function () { goTab('managers'); }; });
-    out += card('How much of each person’s work is late', 'Each bar counts the people and teams holding open onboarding tasks, by the share of those tasks that are late. <b>' + fmt(half) + ' of ' + fmt(live) + '</b> have more than half of their tasks late; ' + fmt(sb[0].count) + ' have none late.',
-      columns(sb, 'person or team', function (l) { return l; }) + asTable(sb, '% of open tasks late', 'People and teams'), false,
-      { rows: wk.slice().sort(function (a, b) { return n(b.PCT_LATE) - n(a.PCT_LATE) || n(b.LATE_TASKS) - n(a.LATE_TASKS); }), name: 'late_share_by_person',
-        cols: ['HELD_BY', 'WHO_ACTS', 'OPEN_TASKS', 'LATE_TASKS', 'PCT_LATE', 'PEOPLE_WAITING', 'OLDEST_DAYS_OPEN', 'MOST_LATE_TASK', 'HELD_BY_EMAIL'].map(function (k) { return [k, colName(k)]; }),
-        filters: [['WHO_ACTS', 'Who acts']] });
-  }
-  var stk = Object.keys(V.stuck || {}).filter(function (p) { return P !== 'recruiter' || /never started/i.test(p); });
-  if (stk.length && on(['all', 'onboarding', 'exec', 'recruiter'])) {
-    var sl = stk.map(function (p) { return { label: p.replace(/^\d\s/, ''), count: V.stuck[p].length, go: function () { goGroup(Object.keys(V.stuck).indexOf(p)); } }; });
-    out += card(P === 'recruiter' ? 'Never started onboarding' : 'Stuck outside tasks', (P === 'recruiter' ? 'Accepted the offer, but onboarding never started. ' : 'New hires with no open task to chase. ') + '<b>' + plural(sl.reduce(function (s, x) { return s + x.count; }, 0), 'new hire') + '</b> in total.',
-      hbars(sl, 'new hire') + asTable(sl, 'Problem', 'New hires'), false, {
-        rows: [].concat.apply([], stk.map(function (p) { return V.stuck[p].map(function (r) { return Object.assign({ PROBLEM_: p.replace(/^\d\s/, '') }, r); }); })), name: 'stuck_outside_tasks',
-        cols: [['PROBLEM_', 'Problem'], ['CANDIDATE', 'New hire'], ['DAYS_STUCK', 'Days stuck'], ['LAST_STEP_DONE', 'Last step done'], ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['TRANSFER_TRIES', 'Tries'],
-          ['BRANCH', 'Branch'], ['HIRING_MANAGERS', 'Hiring managers'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'New hire email'], ['CANDIDATE_ID', 'Phenom ID']],
-        filters: [['PROBLEM_', 'Problem'], ['BRANCH', 'Branch']] });
-  }
-  if ((V.cleanup || []).length && on(['all', 'onboarding', 'exec'])) {
-    var g = {}; V.cleanup.forEach(function (r) { var k = String(r.GROUP_NAME).replace(/^[AB]\s/, ''); g[k] = (g[k] || 0) + 1; });
-    var gl = Object.keys(g).map(function (k) { return { label: k, count: g[k], go: function () { goSearch('hired', k); } }; }).sort(function (a, b) { return b.count - a.count; });
-    out += card('Already hired in WinTeam', '<b>' + plural(V.cleanup.length, 'person').replace('persons', 'people') + '</b> Phenom still shows as waiting. Closing them shrinks the backlog with no follow-up needed.',
-      hbars(gl, 'person') + asTable(gl, 'Found as', 'People'), false, {
-        rows: V.cleanup.map(function (r) { return Object.assign({ FOUND_AS: String(r.GROUP_NAME).replace(/^[AB]\s/, '') }, r); }), name: 'already_hired',
-        cols: [['FOUND_AS', 'Found as'], ['CANDIDATE', 'New hire'], ['EMPLOYEE_STATUS', 'Employee status'], ['EMPLOYEE_HIRE_DATE', 'Employee hire date'], ['EMPLOYEE_ID', 'Employee #'], ['OPEN_TASKS', 'Open tasks in Phenom'],
-          ['LAST_TRANSFER', 'Last transfer to WinTeam'], ['BRANCH', 'Branch'], ['OFFER_ACCEPTED', 'Offer accepted'], ['CANDIDATE_EMAIL', 'Email']],
-        filters: [['FOUND_AS', 'Found as'], ['BRANCH', 'Branch']] });
-  }
+  };
+
+  var out = kpiBlocks(rows, P, noun);
+  VIEW_BLOCKS[P].forEach(function (k) { out += B[k](); });
+  if (!lateTotal && PERSP_TEAM[P] && V.loaded.indexOf('alert1') >= 0) out += '<!--blk--><div class="card chart w-full muted">No late ' + noun + 's in the files loaded.</div>';
   out += guideCard();
   var pi = PERSPECTIVES.filter(function (x) { return x[0] === P; })[0];
-  host.innerHTML = '<h2>Onboarding alerts dashboard</h2><div class="persp" role="group" aria-label="See the dashboard as">' +
-    PERSPECTIVES.map(function (x) { return '<button type="button" data-persp="' + x[0] + '" aria-pressed="' + (x[0] === P) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
-    '<div class="persp-say"><b>' + esc(pi[1]) + ' view.</b> ' + esc(pi[2]) + '</div>' +
-    '<p class="muted"><b>Click any number, bar or column to open the new hires behind it.</b> Hover for the number. Switch a block to Table to see its rows.</p><div class="charts">' +
+  var who = mine ? ' for <b>' + esc(V.audience.name) + '</b>' + (V.audience.viewing ? '' : '. Only this manager’s file is loaded, so this is the only view') : '';
+  host.innerHTML = '<h2>Onboarding alerts dashboard</h2>' +
+    (avail.length > 1 ? '<div class="persp" role="group" aria-label="See the dashboard as">' + PERSPECTIVES.filter(function (x) { return avail.indexOf(x[0]) >= 0; }).map(function (x) { return '<button type="button" data-persp="' + x[0] + '" aria-pressed="' + (x[0] === P) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="persp-say"><b>' + esc(pi[1]) + ' view</b>' + who + '. ' + esc(pi[2]) + '</div>' +
+    '<p class="muted"><b>Click any number, bar or column to open the new hires behind it.</b> Hover for the number. Switch a block to Table to filter, sort and resize its columns.</p><div class="charts">' +
     (fitRows(out) || '<div class="card muted w-full">No blocks for this file.</div>') + '</div>';
 }
 
 function kpiBlocks(rows, P, noun) {
-  var people = {}; rows.forEach(function (r) { people[r.CANDIDATE_ID] = 1; });
-  var hm = rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; }), mgrs = {}; hm.forEach(function (r) { mgrs[r.HELD_BY] = 1; });
-  var old = rows.filter(function (r) { return n(r.DAYS_OVER) > 14; });
-  var k = [], wide = ['all', 'onboarding', 'exec'].indexOf(P) >= 0;
-  if (V.loaded.indexOf('alert1') >= 0 && rows.length) {
-    k.push([rows.length, 'Late ' + noun + 's', 'Open past their time limit.', function () { drill('Every late ' + noun, rows); }],
-      [Object.keys(people).length, 'New hires waiting', 'Have at least one late ' + noun + '.', function () { drill('New hires waiting', rows); }],
-      [Math.round(old.length / rows.length * 100) + '%', 'More than 2 weeks late', plural(old.length, noun) + ' past the limit by 15+ days.', function () { drill('More than 2 weeks late', old); }]);
-    if (hm.length && (P === 'all' || P === 'hm' || P === 'exec')) k.push([Object.keys(mgrs).length, 'Hiring managers with late tasks', plural(hm.length, 'late task') + ' between them.', function () { drill('Waiting on a hiring manager', hm); }]);
-  }
-  if (wide && V.tiles.stuck != null) k.push([V.tiles.stuck, 'Stuck outside tasks', 'No open task to chase.', function () { goTab('stuck'); }]);
-  if (wide && V.tiles.alreadyHired != null) k.push([V.tiles.alreadyHired, 'Already in WinTeam', 'Can be closed in Phenom.', function () { goTab('hired'); }]);
+  var pp = perPerson(rows), hm = rows.filter(function (r) { return r.WHO_ACTS === 'Hiring manager'; }), mgrs = {};
+  hm.forEach(function (r) { mgrs[r.HELD_BY] = 1; });
+  var old = rows.filter(function (r) { return n(r.DAYS_OVER) > 14; }), days = rows.map(function (r) { return n(r.DAYS_OVER); }).sort(function (a, b) { return a - b; });
+  var ins = rows.filter(function (r) { return r.WHO_ACTS === 'Legal team' && /insufficien/i.test(r.CRM_STATUS); });
+  var never = Object.keys(V.stuck || {}).filter(function (p) { return /never started/i.test(p); })[0];
+  var has = V.loaded.indexOf('alert1') >= 0 && rows.length;
+  var T = {
+    late: has && [rows.length, 'Late ' + noun + 's', 'Open past their time limit.', function () { drill('Every late ' + noun, rows); }],
+    people: has && [pp.length, 'New hires waiting', 'Have at least one late ' + noun + '.', function () { drill('New hires waiting', rows); }],
+    old2w: has && [pct(old.length, rows.length) + '%', 'More than 2 weeks late', plural(old.length, noun) + ' past the limit by 15+ days.', function () { drill('More than 2 weeks late', old); }],
+    oldest: has && [plural(n(pp[0].rows[0].DAYS_OVER), 'day'), 'Longest wait', pp[0].name + ' is the furthest past the limit.', function () { drill(pp[0].name, pp[0].rows); }],
+    median: has && [plural(days[Math.floor(days.length / 2)], 'day'), 'Typical days late', 'Half of the late ' + noun + 's are later than this.', function () { drill('Every late ' + noun, rows); }],
+    mgrs: Object.keys(mgrs).length > 1 && [Object.keys(mgrs).length, 'Hiring managers with late tasks', plural(hm.length, 'late task') + ' between them.', function () { drill('Waiting on a hiring manager', hm); }],
+    insuff: ins.length && [ins.length, 'Insufficiency raised', 'Legal flagged something missing: may be waiting on the new hire.', function () { drill('Insufficiency raised', ins); }],
+    never: never && [V.stuck[never].length, 'Never started onboarding', 'Accepted the offer, no onboarding yet.', function () { goGroup(Object.keys(V.stuck).indexOf(never)); }],
+    stuck: V.tiles.stuck != null && [V.tiles.stuck, 'Stuck outside tasks', 'No open task to chase.', function () { goTab('stuck'); }],
+    hired: V.tiles.alreadyHired != null && [V.tiles.alreadyHired, 'Already in WinTeam', 'Can be closed in Phenom.', function () { goTab('hired'); }]
+  };
+  var pick = { all: ['late', 'people', 'old2w', 'mgrs', 'stuck', 'hired'], hm: ['late', 'people', 'old2w', 'oldest', 'mgrs'], recruiter: ['late', 'people', 'old2w', 'never'],
+    legal: ['late', 'people', 'insuff', 'oldest'], onboarding: ['late', 'people', 'median', 'stuck', 'hired'], exec: ['late', 'people', 'old2w', 'mgrs', 'stuck', 'hired'] }[P];
+  var k = pick.map(function (id) { return T[id]; }).filter(Boolean);
   var size = { 1: ['full'], 2: ['half', 'half'], 3: ['third', 'third', 'third'], 4: ['quarter', 'quarter', 'quarter', 'quarter'],
     5: ['third', 'third', 'third', 'half', 'half'], 6: ['third', 'third', 'third', 'third', 'third', 'third'] }[k.length] || [];
   return k.map(function (x, i) {
@@ -1219,16 +1395,15 @@ function kpiBlocks(rows, P, noun) {
       (typeof x[0] === 'number' ? fmt(x[0]) : esc(x[0])) + '</b><span class="sm">' + esc(x[2]) + '</span></div>';
   }).join('');
 }
-/* a half block with no partner on its row stretches to full width, so the grid never has holes */
+/* lay blocks into 12-column rows; a row that is not full is split evenly, so the grid never has holes */
 function fitRows(html) {
-  var SPAN = { full: 12, half: 6, third: 4, quarter: 3 }, pos = 0;
-  var b = html.split('<!--blk-->').filter(Boolean);
-  var span = function (h) { var m = h && h.match(/ w-(full|half|third|quarter)\b/); return m ? SPAN[m[1]] : 12; };
-  return b.map(function (h, i) {
-    var sp = span(h);
-    if (sp === 6 && pos === 0 && (!b[i + 1] || span(b[i + 1]) > 6)) { h = h.replace(' w-half', ' w-full'); sp = 12; }
-    pos = (pos + sp) % 12;
-    return h;
+  var SPAN = { full: 12, half: 6, third: 4, quarter: 3 }, CLS = { 1: 'full', 2: 'half', 3: 'third', 4: 'quarter' };
+  var b = html.split('<!--blk-->').filter(Boolean), rows = [[]], used = 0;
+  var span = function (h) { var m = h.match(/ w-(full|half|third|quarter)\b/); return m ? SPAN[m[1]] : 12; };
+  b.forEach(function (h) { var sp = span(h); if (used + sp > 12) { rows.push([]); used = 0; } rows[rows.length - 1].push(h); used += sp; });
+  return rows.map(function (r) {
+    var tot = r.reduce(function (s, h) { return s + span(h); }, 0);
+    return tot === 12 || !r.length ? r.join('') : r.map(function (h) { return h.replace(/ w-(full|half|third|quarter)\b/, ' w-' + (CLS[r.length] || 'full')); }).join('');
   }).join('');
 }
 
